@@ -136,6 +136,6 @@ class ProfileBackupTest {
             "312 escutas novas; 4 completadas; nome e foto adicionados ao perfil; 2 resumos mensais atualizados",
             ProfileBackup.Summary(312, 4, listOf("nome", "foto"), 2).describe(),
         )
-        assertEquals("Nada novo: tudo do arquivo já estava aqui", ProfileBackup.Summary(0, 0, emptyList(), 0).describe())
+        assertEquals("Nada novo: as 341 escutas e o perfil do arquivo já estavam aqui", ProfileBackup.Summary(0, 0, emptyList(), 0, 341).describe())
     }
 }

@@ -7,7 +7,7 @@ import { startTracking } from '@/player/tracker';
 import { settings, useSettings } from '@/settings/store';
 import { ensureBase, selectBase } from '@/sources/endpoint';
 import { getActiveConfig, migrateOldSources, useSources } from '@/sources/store';
-import { startServerSync } from '@/sources/sync';
+import { startAccountSync } from '@/account/sync';
 import { resolvePalette } from '@/styles/daylight';
 import { applyTheme } from '@/styles/themes';
 
@@ -55,8 +55,8 @@ export function bootstrap() {
     };
     activate();
     useSources.subscribe(activate);
-    // Versão web no Docker: perfil, histórico, configurações e fila guardados no servidor do Criol.
-    startServerSync();
+    // Versão web com contas: perfil, histórico, configurações, fila e servidores guardados na conta.
+    startAccountSync();
 
     // Servidor com dois endereços (ex.: rede local e Tailscale): testa de novo quando a rede muda
     // e de tempos em tempos, para voltar ao principal quando ele estiver de volta.

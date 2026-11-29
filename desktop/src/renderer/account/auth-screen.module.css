@@ -1,0 +1,117 @@
+.screen {
+    display: grid;
+    place-items: center;
+    min-height: 100dvh;
+    padding: 32px 16px;
+    background: radial-gradient(ellipse at top, var(--primary-soft), transparent 60%), var(--bg);
+}
+
+.card {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    width: min(460px, 100%);
+    padding: 32px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow);
+    animation: rise-in 0.3s var(--ease);
+}
+
+@media (width <= 768px) {
+    .card {
+        padding: 24px 18px;
+    }
+}
+
+.logo {
+    width: 52px;
+    height: 52px;
+}
+
+.card h1 {
+    font-size: 24px;
+    font-weight: 900;
+    letter-spacing: -0.02em;
+}
+
+.text {
+    color: var(--fg-muted);
+}
+
+.form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.field small {
+    font-weight: 400;
+    color: var(--fg-muted);
+}
+
+.error {
+    font-size: 14px;
+    color: #f05252;
+}
+
+.users {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+    gap: 12px;
+    margin: 4px 0 6px;
+}
+
+.user {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: center;
+    min-width: 0;
+    padding: 14px 8px 10px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--fg);
+    background: none;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    transition: background 0.15s, border-color 0.15s;
+}
+
+.user:hover,
+.user:focus-visible {
+    background: var(--hover);
+    border-color: var(--border);
+    outline: none;
+}
+
+.user > span {
+    max-width: 100%;
+}
+
+.avatar {
+    display: grid;
+    place-items: center;
+    width: 72px;
+    height: 72px;
+    font-size: 28px;
+    font-weight: 800;
+    color: var(--on-primary);
+    object-fit: cover;
+    background: var(--primary);
+    border-radius: 50%;
+}
+
+.picked {
+    display: flex;
+    justify-content: center;
+}

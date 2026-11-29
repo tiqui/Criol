@@ -73,23 +73,24 @@ services:
         ports:
             - 9180:9180
         volumes:
-            - ./criol-data:/data # perfil, histórico, configurações e fila de cada usuário
+            - ./criol-data:/data # contas e dados de cada usuário
         environment:
-            - CRIOL_SERVER_URL=https://navidrome.exemplo.com
+            - CRIOL_SERVER_URL=https://navidrome.exemplo.com # opcional
             - CRIOL_SERVER_FALLBACK_URL=http://100.64.0.1:4533 # opcional: outro endereço do mesmo servidor
             - CRIOL_SERVER_TYPE=navidrome # navidrome, subsonic ou jellyfin
             - CRIOL_SERVER_NAME=Minha música # opcional
             - CRIOL_SERVER_LOCK=false # true: só deixa usar esse servidor
 ```
 
-Abra `http://localhost:9180`. Com `CRIOL_SERVER_URL`, o servidor já vem preenchido e cada conta
-dele tem perfil, histórico de escuta, configurações e fila guardados no contêiner (pasta `/data`):
-entrar por outro navegador, outro aparelho ou outro endereço traz tudo de volta depois do login,
-inclusive a música em que você parou. O Criol confere o login com o próprio servidor de música e
-nunca guarda a senha. Sem a variável, o Criol pergunta o servidor no primeiro acesso e os dados
-ficam só no navegador (para guardar também os de outros servidores, liste-os em
-`CRIOL_SYNC_SERVERS`, separados por vírgula). Na web, a pasta local funciona no Chrome e no Edge
-(o navegador pede permissão para ler a pasta).
+Abra `http://localhost:9180`. No primeiro acesso, o Criol pede para criar a conta de
+administrador; depois ele cria as contas das outras pessoas em **Configurações → Conta**, como no
+Jellyfin. Cada conta tem o próprio perfil, histórico de escuta, configurações, fila e servidores
+de música (com o login), tudo guardado no contêiner (pasta `/data`): entrar por outro navegador,
+outro aparelho ou outro endereço traz tudo de volta, inclusive a música em que você parou. As
+variáveis `CRIOL_SERVER_*` só deixam o servidor de música preenchido ao adicionar uma fonte. Com
+`CRIOL_ACCOUNTS=false`, não há contas e os dados ficam só em cada navegador. Na web, a pasta local
+funciona no Chrome e no Edge (o navegador pede permissão para ler a pasta) e fica só naquele
+navegador.
 
 ## O que tem
 

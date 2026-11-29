@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
 
@@ -22,32 +22,16 @@ import { getSource, useSources } from '@/sources/store';
 import { pickWebFolder, supportsFolderAccess } from '@/sources/local-web';
 import { ACCENT_PRESETS, PALETTES } from '@/styles/themes';
 
+import { AccountSection } from '@/account/account-settings';
+import { accountsEnabled } from '@/account/api';
+
 import { AddSourceForm, ServerAddressForm } from './add-source';
+import { Group, Row } from './settings-layout';
 import styles from './settings.module.css';
 
-type SectionId = 'about' | 'appearance' | 'history' | 'lyrics' | 'playback' | 'sources';
-const SECTIONS: SectionId[] = ['sources', 'appearance', 'playback', 'lyrics', 'history', 'about'];
-
-function Row({ children, description, title }: { title: string; description?: ReactNode; children?: ReactNode }) {
-    return (
-        <div className={styles.row}>
-            <div className={styles.rowText}>
-                <strong>{title}</strong>
-                {description && <span>{description}</span>}
-            </div>
-            {children && <div className={styles.rowControl}>{children}</div>}
-        </div>
-    );
-}
-
-function Group({ children, title }: { title?: string; children: ReactNode }) {
-    return (
-        <section className={styles.group}>
-            {title && <h2>{title}</h2>}
-            <div className={styles.groupBody}>{children}</div>
-        </section>
-    );
-}
+type SectionId = 'about' | 'account' | 'appearance' | 'history' | 'lyrics' | 'playback' | 'sources';
+/** "Conta" só existe na versão web com contas. */
+const SECTIONS: SectionId[] = [...(accountsEnabled() ? (['account'] as SectionId[]) : []), 'sources', 'appearance', 'playback', 'lyrics', 'history', 'about'];
 
 // ---------------------------------------------------------------------------
 
@@ -311,7 +295,7 @@ function describeImport(s: ImportSummary, t: ReturnType<typeof useTranslation>['
         parts.push(t('settings.history.importedProfile', { count: s.profileFields.length, fields }));
     }
     if (s.recaps) parts.push(t('settings.history.importedRecaps', { count: s.recaps }));
-    if (!parts.length) return t('settings.history.importedNothing');
+    if (!parts.length) return t('settings.history.importedNothing', { count: s.total, formatted: s.total.toLocaleString() });
     const text = parts.join('; ');
     return text.charAt(0).toUpperCase() + text.slice(1);
 }
@@ -416,6 +400,7 @@ export function SettingsScreen() {
             <PageTitle>{t('nav.settings')}</PageTitle>
             <Chips onChange={(v) => navigate(routes.settings(v), { replace: true })} options={SECTIONS.map((v) => ({ label: t(`settings.sections.${v}`), value: v }))} value={section} />
             <div className={styles.body}>
+                {section === 'account' && <AccountSection />}
                 {section === 'sources' && <SourcesSection />}
                 {section === 'appearance' && <AppearanceSection />}
                 {section === 'playback' && <PlaybackSection />}

@@ -70,7 +70,7 @@ object ProfileBackup {
         }
         profile.replace(merge.profile.copy(recaps = recaps))
         merge.avatarJpeg?.let { profile.setAvatarJpeg(it) }
-        return Summary(history.fresh.size, history.updated.size, merge.filled, recapChanges)
+        return Summary(history.fresh.size, history.updated.size, merge.filled, recapChanges, parsed.history.size)
     }
 
     // ------------------------------------------------------------------
@@ -296,7 +296,14 @@ object ProfileBackup {
         return result to result.count { (month, recap) -> local[month] != recap }
     }
 
-    data class Summary(val newListens: Int, val completedListens: Int, val profileFields: List<String>, val recaps: Int) {
+    data class Summary(
+        val newListens: Int,
+        val completedListens: Int,
+        val profileFields: List<String>,
+        val recaps: Int,
+        /** Escutas que vieram no arquivo. */
+        val total: Int = 0,
+    ) {
         /** Texto para o aviso depois de importar. */
         fun describe(): String {
             val parts = ArrayList<String>()
@@ -307,7 +314,14 @@ object ProfileBackup {
                 parts += "$fields ${if (profileFields.size == 1) "adicionado" else "adicionados"} ao perfil"
             }
             if (recaps > 0) parts += if (recaps == 1) "1 resumo mensal atualizado" else "$recaps resumos mensais atualizados"
-            return if (parts.isEmpty()) "Nada novo: tudo do arquivo já estava aqui" else parts.joinToString("; ").replaceFirstChar { it.uppercase() }
+            if (parts.isEmpty()) {
+                return when (total) {
+                    0 -> "Nada novo: o perfil do arquivo já estava aqui"
+                    1 -> "Nada novo: a escuta e o perfil do arquivo já estavam aqui"
+                    else -> "Nada novo: as ${formatNumber(total)} escutas e o perfil do arquivo já estavam aqui"
+                }
+            }
+            return parts.joinToString("; ").replaceFirstChar { it.uppercase() }
         }
     }
 

@@ -7,6 +7,9 @@
  */
 import { normalizeText } from '@shared/text';
 
+import { useLibrary } from '@/library/store';
+import { useSources } from '@/sources/store';
+
 import { applyListeningMerge, type ListenEntry, loadListeningHistory, monthKey, useListening } from './listening-db';
 import { buildMonthlyRecap } from './monthly-recap';
 import { type MonthlyRecap, PROFILE_ACCENTS, useProfile } from './profile-store';
@@ -303,6 +306,8 @@ export interface ImportSummary {
     completedListens: number;
     profileFields: ProfileField[];
     recaps: number;
+    /** Escutas que vieram no arquivo (para dizer "as 341 escutas já estavam aqui"). */
+    total: number;
 }
 
 const localProfile = (): LocalProfile => {
@@ -325,6 +330,16 @@ export const exportProfileBackup = () => encodeBackup(localProfile(), useListeni
 /** Junta um backup (ou histórico antigo) ao que já existe, sem apagar nada. */
 export async function importProfileBackup(raw: string, fallbackSourceId: string): Promise<ImportSummary> {
     const parsed = parseBackup(raw, fallbackSourceId);
+    // Escutas de outro navegador vêm com o id da fonte de lá (cada navegador cria o seu). As que
+    // são de músicas desta biblioteca passam para a fonte atual, para valerem nas mixes e irem
+    // para o servidor junto com as outras.
+    const known = new Set(useSources.getState().sources.map((s) => s.id));
+    const library = useLibrary.getState();
+    if (library.sourceId) {
+        parsed.history = parsed.history.map((e) =>
+            !known.has(e.serverId) && library.library.songsById.has(e.songId) ? { ...e, serverId: library.sourceId! } : e,
+        );
+    }
     await loadListeningHistory();
     const history = mergeHistory(useListening.getState().entries, parsed.history);
     await applyListeningMerge(history);
@@ -333,5 +348,5 @@ export async function importProfileBackup(raw: string, fallbackSourceId: string)
     const touched = new Set([...history.fresh, ...history.updated].map((e) => monthKey(e.playedAt)));
     const { changed, recaps } = mergeRecaps(local.recaps, parsed.recaps, useListening.getState().entries, touched);
     useProfile.setState({ ...patch, recaps });
-    return { completedListens: history.updated.length, newListens: history.fresh.length, profileFields: filled, recaps: changed };
+    return { completedListens: history.updated.length, newListens: history.fresh.length, profileFields: filled, recaps: changed, total: parsed.history.length };
 }

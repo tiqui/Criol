@@ -2,6 +2,36 @@
 
 As mudanças de cada versão do Criol para desktop e web.
 
+## [2.1.5] - 2026-11-29
+
+### Adicionado
+
+- Contas na versão web (Docker), como no Jellyfin: cada pessoa entra com nome e senha do Criol e
+  tem o próprio perfil, histórico, configurações, fila e servidores de música (com o login). Num
+  navegador novo, basta entrar: o Navidrome já vem conectado e a música continua de onde parou.
+- Primeiro acesso: cria a conta de administrador, com a opção de trazer os dados que a 2.1.4
+  guardou no servidor.
+- Tela de entrada com os usuários e as fotos do perfil ("Quem está ouvindo?"), que o
+  administrador pode esconder.
+- Configurações → Conta: trocar a senha e sair; para o administrador, criar usuários, definir
+  senha, dar ou tirar administrador, trazer dados guardados e remover contas (os dados ficam em
+  `/data/deleted`).
+- Navegador com dados de antes das contas: o Criol pergunta se eles entram na sua conta ou se
+  são apagados daquele navegador.
+
+### Mudado
+
+- Senhas guardadas só como hash (scrypt); sessão em cookie que o JavaScript não lê; pedidos de
+  outros sites recusados; login bloqueado por 10 minutos depois de 10 senhas erradas.
+- `CRIOL_SERVER_*` só deixam o servidor de música preenchido ao adicionar uma fonte;
+  `CRIOL_SYNC_SERVERS` saiu; `CRIOL_ACCOUNTS=false` desliga as contas.
+- Importar um backup avisa quantas escutas o arquivo tinha quando não há nada novo.
+
+### Corrigido
+
+- Escutas importadas de outro navegador ficavam presas à fonte de lá: não entravam nas mixes nem
+  iam para o servidor.
+
 ## [2.1.4] - 2026-11-29
 
 ### Adicionado
