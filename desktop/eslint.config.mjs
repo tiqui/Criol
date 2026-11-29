@@ -17,4 +17,6 @@ export default tseslint.config(
             '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
         },
     },
+    // Servidor da versão web (Docker): Node puro.
+    { files: ['docker/**/*.mjs'], languageOptions: { globals: globals.node } },
 );

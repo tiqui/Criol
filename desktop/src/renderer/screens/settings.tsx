@@ -9,7 +9,8 @@ import { Page, PageTitle } from '@/components/page';
 import { toast } from '@/components/toast';
 import { Button, Chips, IconButton, Select, Switch } from '@/components/ui';
 import { LANGUAGES } from '@/i18n';
-import { clearListeningHistory, exportListeningHistory, importListeningHistory, useListening } from '@/insights/listening-db';
+import { clearListeningHistory, useListening } from '@/insights/listening-db';
+import { exportProfileBackup, type ImportSummary, importProfileBackup } from '@/insights/profile-backup';
 import { forgetSourceData, syncLibrary, useLibrary } from '@/library/store';
 import { isDesktopApp } from '@/lib/hooks';
 import { randomId } from '@/lib/md5';
@@ -298,6 +299,23 @@ export function LyricsSettings() {
     );
 }
 
+/** "312 escutas novas; 4 completadas; nome e foto adicionados ao perfil; 2 resumos mensais atualizados" */
+function describeImport(s: ImportSummary, t: ReturnType<typeof useTranslation>['t']) {
+    const parts: string[] = [];
+    if (s.newListens) parts.push(t('settings.history.importedListens', { count: s.newListens, formatted: s.newListens.toLocaleString() }));
+    if (s.completedListens) parts.push(t('settings.history.importedCompleted', { count: s.completedListens }));
+    if (s.profileFields.length) {
+        const fields = new Intl.ListFormat(document.documentElement.lang || undefined, { type: 'conjunction' }).format(
+            s.profileFields.map((f) => t(`settings.history.fields.${f}`)),
+        );
+        parts.push(t('settings.history.importedProfile', { count: s.profileFields.length, fields }));
+    }
+    if (s.recaps) parts.push(t('settings.history.importedRecaps', { count: s.recaps }));
+    if (!parts.length) return t('settings.history.importedNothing');
+    const text = parts.join('; ');
+    return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 function HistorySection() {
     const { t } = useTranslation();
     const s = useSettings();
@@ -306,10 +324,10 @@ function HistorySection() {
     const fileRef = useRef<HTMLInputElement>(null);
 
     const exportHistory = () => {
-        const blob = new Blob([exportListeningHistory()], { type: 'application/json' });
+        const blob = new Blob([exportProfileBackup()], { type: 'application/json' });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
-        a.download = `criol-historico-${new Date().toISOString().slice(0, 10)}.json`;
+        a.download = `criol-perfil-${new Date().toISOString().slice(0, 10)}.json`;
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     };
@@ -320,7 +338,7 @@ function HistorySection() {
                 <Switch checked={s.recordHistory} onChange={(v) => s.set({ recordHistory: v })} />
             </Row>
             <Row description={t('settings.history.count', { count, formatted: count.toLocaleString() })} title={t('settings.history.export')}>
-                <Button disabled={!count} icon="download" onClick={exportHistory} size="sm">
+                <Button icon="download" onClick={exportHistory} size="sm">
                     {t('settings.history.exportButton')}
                 </Button>
             </Row>
@@ -336,8 +354,8 @@ function HistorySection() {
                         e.target.value = '';
                         if (!file) return;
                         try {
-                            const added = await importListeningHistory(await file.text(), sourceId || '');
-                            toast.success(t('settings.history.imported', { count: added }));
+                            const summary = await importProfileBackup(await file.text(), sourceId || '');
+                            toast.success(t('settings.history.importedTitle'), describeImport(summary, t));
                         } catch (error) {
                             toast.error(t('settings.history.importFailed'), String(error));
                         }

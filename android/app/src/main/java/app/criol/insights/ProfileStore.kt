@@ -103,6 +103,21 @@ class ProfileStore(private val context: Context, scope: CoroutineScope) {
         if (old != null && old != name) File(context.filesDir, old).delete()
     }
 
+    /** Foto atual em JPEG (para o backup), ou null. */
+    fun avatarJpeg(): ByteArray? = avatarPath()?.let { runCatching { File(it).readBytes() }.getOrNull() }
+
+    /** Foto vinda de um backup (já recortada em 512×512 por quem exportou). */
+    suspend fun setAvatarJpeg(bytes: ByteArray) = withContext(Dispatchers.IO) {
+        val name = "avatar_${System.currentTimeMillis()}.jpg"
+        File(context.filesDir, name).writeBytes(bytes)
+        val old = value.avatarFile
+        _profile.update { it.copy(avatarFile = name) }
+        if (old != null && old != name) File(context.filesDir, old).delete()
+    }
+
+    /** Troca o perfil inteiro (perfil já juntado com um backup). A foto continua a de [avatarFile]. */
+    fun replace(p: Profile) = _profile.update { p.copy(avatarFile = it.avatarFile) }
+
     fun removeAvatar() {
         val old = value.avatarFile ?: return
         _profile.update { it.copy(avatarFile = null) }

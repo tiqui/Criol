@@ -105,48 +105,26 @@ export const clearListeningHistory = async () => {
     useListening.setState((s) => ({ entries: [], version: s.version + 1 }));
 };
 
-export const exportListeningHistory = () => JSON.stringify(useListening.getState().entries);
-
 /**
- * Junta um histórico exportado ao atual (do Criol no Android, do Criol desktop/web ou do Crify).
- * Retorna quantos registros eram novos.
+ * Grava o resultado de juntar um backup ao histórico (ver profile-backup.ts): as escutas novas
+ * entram e as que já existiam são trocadas pela versão completada. Nada é apagado.
  */
-export const importListeningHistory = async (raw: string, fallbackSourceId: string) => {
-    const parsed = JSON.parse(raw) as Partial<ListenEntry & { artists: unknown }>[];
-    if (!Array.isArray(parsed)) throw new Error('Arquivo de histórico inválido.');
-    const existing = new Set(useListening.getState().entries.map((e) => e.id));
-    const fresh: ListenEntry[] = [];
-    for (const item of parsed) {
-        if (!item || !item.id || !item.songId || !item.playedAt || existing.has(item.id)) continue;
-        // O Criol guarda "artists" como lista de nomes.
-        const artists = Array.isArray(item.artists)
-            ? (item.artists as unknown[]).map((a) => (typeof a === 'string' ? { id: a.toLowerCase(), name: a } : (a as { id: string; name: string })))
-            : [];
-        fresh.push({
-            album: item.album || '',
-            albumId: item.albumId || '',
-            artist: item.artist || artists[0]?.name || '',
-            artistId: item.artistId || null,
-            artists,
-            counted: Boolean(item.counted),
-            durationMs: item.durationMs || 0,
-            genres: item.genres || [],
-            id: item.id,
-            imageId: item.imageId || null,
-            listenedMs: item.listenedMs || 0,
-            playedAt: item.playedAt,
-            serverId: item.serverId || fallbackSourceId,
-            songId: item.songId,
-            title: item.title || '',
-        });
-        existing.add(item.id);
+export const applyListeningMerge = async (result: { fresh: ListenEntry[]; updated: ListenEntry[] }) => {
+    if (!result.fresh.length && !result.updated.length) return;
+    const byMonth = new Map<string, { fresh: ListenEntry[]; updated: Map<string, ListenEntry> }>();
+    const bucket = (at: number) => {
+        const key = monthKey(at);
+        if (!byMonth.has(key)) byMonth.set(key, { fresh: [], updated: new Map() });
+        return byMonth.get(key)!;
+    };
+    for (const e of result.fresh) bucket(e.playedAt).fresh.push(e);
+    for (const e of result.updated) bucket(e.playedAt).updated.set(e.id, e);
+    for (const [key, { fresh, updated }] of byMonth) {
+        await update<ListenEntry[]>(key, (current) => [...(current || []).map((e) => updated.get(e.id) || e), ...fresh], store());
     }
-    const byMonth = new Map<string, ListenEntry[]>();
-    for (const entry of fresh) byMonth.set(monthKey(entry.playedAt), [...(byMonth.get(monthKey(entry.playedAt)) || []), entry]);
-    for (const [key, items] of byMonth) await update<ListenEntry[]>(key, (current) => [...(current || []), ...items], store());
+    const updated = new Map(result.updated.map((e) => [e.id, e]));
     useListening.setState((s) => ({
-        entries: [...s.entries, ...fresh].sort((a, b) => a.playedAt - b.playedAt),
+        entries: [...s.entries.map((e) => updated.get(e.id) || e), ...result.fresh].sort((a, b) => a.playedAt - b.playedAt),
         version: s.version + 1,
     }));
-    return fresh.length;
 };

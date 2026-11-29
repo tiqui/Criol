@@ -5,10 +5,16 @@ services:
         restart: unless-stopped
         ports:
             - 9180:9180
+        volumes:
+            # Perfil, histórico, configurações e fila de cada usuário. Sem o volume, somem ao recriar o contêiner.
+            - ./criol-data:/data
         environment:
-            # Opcional: deixa um servidor já preenchido no primeiro acesso.
+            # Servidor de música. Com ele preenchido, cada conta tem os dados guardados aqui e
+            # qualquer navegador ou aparelho volta com tudo depois do login.
             - CRIOL_SERVER_URL=
             - CRIOL_SERVER_FALLBACK_URL= # opcional: outro endereço do mesmo servidor (ex.: Tailscale)
             - CRIOL_SERVER_TYPE=navidrome # navidrome, subsonic ou jellyfin
             - CRIOL_SERVER_NAME=
             - CRIOL_SERVER_LOCK=false # true: só deixa usar esse servidor
+            # - CRIOL_SYNC_SERVERS= # opcional: outros servidores (separados por vírgula) que também guardam dados
+            # - CRIOL_SYNC=false # desliga a sincronização

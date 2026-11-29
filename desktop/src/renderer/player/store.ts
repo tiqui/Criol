@@ -504,7 +504,7 @@ interface QueueSnapshot {
     radioSeedId: null | string;
 }
 
-const queueKey = (sourceId: string) => `criol_queue_${sourceId}`;
+export const queueKey = (sourceId: string) => `criol_queue_${sourceId}`;
 
 export function saveQueue() {
     const sourceId = queueSourceId;

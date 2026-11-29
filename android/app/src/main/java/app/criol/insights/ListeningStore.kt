@@ -154,18 +154,18 @@ class ListeningStore(context: Context, private val scope: CoroutineScope) {
         _entries.value = emptyList()
     }
 
-    fun exportJson(): String = json.encodeToString(_entries.value)
-
-    /** Junta um histórico exportado ao atual. Retorna quantos registros eram novos. */
-    suspend fun importJson(raw: String): Int = withContext(io) {
-        val parsed = json.decodeFromString<List<ListenEntry>>(raw)
-        val known = _entries.value.mapTo(HashSet()) { it.id }
-        val fresh = parsed.filter { it.id.isNotBlank() && it.songId.isNotBlank() && it.id !in known }
-            .distinctBy { it.id }
-        if (fresh.isEmpty()) return@withContext 0
-        db.insertListens(fresh)
-        _entries.value = (_entries.value + fresh).sortedBy { it.playedAt }
-        fresh.size
+    /**
+     * Junta escutas de um backup ao histórico (ver [ProfileBackup.mergeHistory]): as novas entram
+     * e as que já existiam são atualizadas com o que ganharam. Nada é apagado.
+     */
+    suspend fun merge(incoming: List<ListenEntry>): ProfileBackup.HistoryMerge = withContext(io) {
+        val result = ProfileBackup.mergeHistory(_entries.value, incoming)
+        if (result.fresh.isEmpty() && result.updated.isEmpty()) return@withContext result
+        db.insertListens(result.fresh)
+        db.insertListens(result.updated, replace = true)
+        val updated = result.updated.associateBy { it.id }
+        _entries.value = (_entries.value.map { updated[it.id] ?: it } + result.fresh).sortedBy { it.playedAt }
+        result
     }
 
     private companion object {

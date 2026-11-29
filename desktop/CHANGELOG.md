@@ -2,6 +2,33 @@
 
 As mudanças de cada versão do Criol para desktop e web.
 
+## [2.1.4] - 2026-11-29
+
+### Adicionado
+
+- Versão web (Docker): perfil, histórico de escuta, configurações e fila ficam guardados no
+  próprio contêiner, separados por conta do Navidrome/Subsonic ou Jellyfin. Entrar por outro
+  navegador, outro aparelho ou outro endereço traz tudo de volta depois do login, inclusive a
+  música em que você parou. O Criol confere o login com o servidor de música e nunca guarda a
+  senha. Funciona com o servidor de `CRIOL_SERVER_URL` (e outros em `CRIOL_SYNC_SERVERS`);
+  adicione o volume `./criol-data:/data` no docker-compose para os dados não sumirem ao recriar
+  o contêiner.
+
+### Mudado
+
+- Exportar o perfil agora leva tudo: nome, bio, foto, cor, conquista fixada, resumos mensais e
+  histórico, no mesmo formato do Criol Android.
+- Importar junta com o que já existe em vez de só acrescentar escutas: a mesma escuta não se
+  repete (mesmo id ou mesma música com até 90 s de diferença) e é completada com o que faltava;
+  o perfil só ganha o que estiver vazio; resumos mensais são acrescentados ou recalculados sem
+  perder informação. No fim aparece o que mudou.
+- A imagem Docker usa um servidor Node pequeno no lugar do nginx (mesma porta 9180, mesmas
+  variáveis).
+
+### Corrigido
+
+- O histórico exportado pelo desktop/web agora é lido pelo Criol Android, e vice-versa.
+
 ## [2.1.3] - 2026-11-27
 
 ### Mudado

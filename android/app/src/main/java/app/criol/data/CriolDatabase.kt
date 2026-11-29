@@ -221,7 +221,8 @@ class CriolDatabase(context: Context) : SQLiteOpenHelper(context, NAME, null, VE
             }
         }
 
-    fun insertListens(entries: Collection<ListenEntry>) = transaction { db ->
+    /** Grava escutas; com [replace], uma escuta com o mesmo id é atualizada (importação que completa dados). */
+    fun insertListens(entries: Collection<ListenEntry>, replace: Boolean = false) = transaction { db ->
         for (e in entries) {
             db.insertWithOnConflict(
                 "listens", null,
@@ -231,7 +232,7 @@ class CriolDatabase(context: Context) : SQLiteOpenHelper(context, NAME, null, VE
                     put("genres", json.encodeToString(e.genres)); put("duration_ms", e.durationMs)
                     put("listened_ms", e.listenedMs); put("played_at", e.playedAt); put("counted", if (e.counted) 1 else 0)
                 },
-                SQLiteDatabase.CONFLICT_IGNORE,
+                if (replace) SQLiteDatabase.CONFLICT_REPLACE else SQLiteDatabase.CONFLICT_IGNORE,
             )
         }
     }

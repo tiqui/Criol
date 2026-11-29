@@ -75,6 +75,7 @@ import app.criol.Graph
 import app.criol.insights.Achievement
 import app.criol.insights.ListenEntry
 import app.criol.insights.ListenerDna
+import app.criol.insights.ProfileBackup
 import app.criol.insights.ListeningSummary
 import app.criol.insights.MonthlyRecap
 import app.criol.insights.ProfileAccents
@@ -712,10 +713,11 @@ private fun HistoryData(count: Int) {
         if (uri != null) scope.launch {
             val ok = withContext(Dispatchers.IO) {
                 runCatching {
-                    context.contentResolver.openOutputStream(uri)?.use { it.write(Graph.listening.exportJson().toByteArray()) }
+                    val backup = ProfileBackup.export(Graph.listening, Graph.profile)
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(backup.toByteArray()) }
                 }.isSuccess
             }
-            toast(if (ok) "Histórico exportado" else "Não foi possível exportar")
+            toast(if (ok) "Perfil exportado" else "Não foi possível exportar")
         }
     }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -724,22 +726,23 @@ private fun HistoryData(count: Int) {
                 val raw = withContext(Dispatchers.IO) {
                     context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() }.orEmpty()
                 }
-                Graph.listening.importJson(raw)
-            }.onSuccess { n -> toast(if (n == 1) "1 registro importado" else "$n registros importados") }
-                .onFailure { toast("Arquivo de histórico inválido") }
+                ProfileBackup.import(raw, Graph.listening, Graph.profile)
+            }.onSuccess { summary -> Toast.makeText(context, summary.describe(), Toast.LENGTH_LONG).show() }
+                .onFailure { toast("Arquivo inválido: não é um backup nem um histórico do Criol") }
         }
     }
 
     InsightCard(title = "Seus dados") {
         Text(
             (if (count == 1) "1 registro de escuta salvo" else "${formatNumber(count)} registros de escuta salvos") +
-                " só neste celular. Nada é enviado para fora.",
+                " só neste celular. Nada é enviado para fora. Exportar leva o perfil, os resumos e o " +
+                "histórico; importar junta com o que já está aqui, sem apagar nada.",
             style = MaterialTheme.typography.bodySmall,
             color = colors.foregroundMuted,
         )
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { exporter.launch("criol-historico-${currentMonthKey()}.json") }) {
+            OutlinedButton(onClick = { exporter.launch("criol-perfil-${currentMonthKey()}.json") }) {
                 Icon(Icons.Rounded.FileDownload, null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("Exportar")
