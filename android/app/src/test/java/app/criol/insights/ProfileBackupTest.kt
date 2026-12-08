@@ -138,4 +138,29 @@ class ProfileBackupTest {
         )
         assertEquals("Nada novo: as 341 escutas e o perfil do arquivo já estavam aqui", ProfileBackup.Summary(0, 0, emptyList(), 0, 341).describe())
     }
+
+    @Test
+    fun escutasDaWebSaoLigadasAsMusicasDoAparelho() {
+        fun song(id: String, title: String, album: String, duration: Long) = app.criol.data.Song(
+            id = id, uri = "u$id", rootUri = "r", title = title, artist = "Miles Davis; Bill Evans", albumArtist = "", album = album,
+            albumId = "al-$id", genre = "", year = 0, track = 0, disc = 0, durationMs = duration, folder = "", fileName = "",
+            size = 1, lastModified = 1, dateAdded = 1, mime = "", bitrate = 0,
+        )
+        val songs = listOf(
+            song("estudio", "So What", "Kind of Blue", 545_000), song("vivo", "So What", "Live", 700_000), song("outra", "Blue in Green", "Coletânea", 301_000),
+        )
+        val t = ms(2026, 10, 10, 8)
+        val linked = ProfileBackup.relink(
+            listOf(
+                listen("1", "so what", t, album = "LIVE"), // mesmo álbum
+                listen("2", "Blue in Green", t, album = "Kind of Blue"), // outro álbum, mesma duração
+                listen("3", "So What", t, album = "Outro disco"), // versão diferente: não liga
+                listen("4", "Não tenho", t),
+                listen("5", "So What", t).copy(songId = "estudio"), // já é daqui
+            ),
+            songs,
+        )
+        assertEquals(listOf("vivo", "outra", "song-So What", "song-Não tenho", "estudio"), linked.map { it.songId })
+        assertEquals("al-vivo", linked.first().albumId)
+    }
 }

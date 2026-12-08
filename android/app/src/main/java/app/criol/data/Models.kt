@@ -47,11 +47,6 @@ data class LibraryCache(
     val artColors: Map<String, Int> = emptyMap(),
     /** Álbuns cuja capa já foi procurada sem sucesso. */
     val noArt: Set<String> = emptySet(),
-    val scannedAt: Long = 0,
-    /** Contadores de mudança do Android no início da última leitura (ver [MediaStoreIndex.generations]). */
-    val generations: Map<String, Long> = emptyMap(),
-    /** Pastas e filtros usados na última leitura; se mudarem, é preciso ler de novo. */
-    val scanKey: String = "",
 ) {
     companion object {
         const val CACHE_VERSION = 2

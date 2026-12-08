@@ -1,5 +1,7 @@
 package app.criol.insights
 
+import app.criol.data.LibraryRepository
+import app.criol.data.Song
 import app.criol.data.normalizeForSearch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -59,10 +61,11 @@ object ProfileBackup {
     }
 
     /** Junta um backup (ou histórico antigo) ao que já existe, sem apagar nada. */
-    suspend fun import(raw: String, listening: ListeningStore, profile: ProfileStore): Summary {
+    suspend fun import(raw: String, listening: ListeningStore, profile: ProfileStore, library: LibraryRepository): Summary {
         val parsed = withContext(Dispatchers.Default) { parse(raw) }
         listening.loaded.first { it }
-        val history = listening.merge(parsed.history)
+        library.loaded.first { it }
+        val history = listening.merge(withContext(Dispatchers.Default) { relink(parsed.history, library.current.songs) })
         val merge = mergeProfile(profile.value, profile.avatarPath() != null, parsed.profile, parsed.seenRecaps)
         val touched = (history.fresh + history.updated).mapTo(HashSet()) { monthKey(it.playedAt) }
         val (recaps, recapChanges) = withContext(Dispatchers.Default) {
@@ -178,6 +181,30 @@ object ProfileBackup {
     // ------------------------------------------------------------------
     // Juntar
     // ------------------------------------------------------------------
+
+    /** Diferença de duração aceita entre o arquivo do celular e o do servidor de música. */
+    private const val SAME_SONG_MS = 5_000L
+
+    /**
+     * Escutas feitas na web têm o código que a música tem no servidor (Navidrome/Jellyfin), que
+     * não existe aqui. Liga cada uma à mesma música deste aparelho (título e artista, e o mesmo
+     * álbum ou a mesma duração), para ela ter capa, tocar e somar com as escutas daqui. As que
+     * não estão no aparelho ficam como vieram e continuam contando no perfil.
+     */
+    fun relink(entries: List<ListenEntry>, songs: List<Song>): List<ListenEntry> {
+        fun key(title: String, artist: String) = "${title.normalizeForSearch().trim()}|${artist.normalizeForSearch().trim()}"
+        val ids = songs.mapTo(HashSet()) { it.id }
+        val byKey = songs.groupBy { key(it.title, it.artists.firstOrNull() ?: it.artist) }
+        return entries.map { e ->
+            if (e.songId in ids) return@map e
+            val same = byKey[key(e.title, e.artists.firstOrNull() ?: e.artist)] ?: return@map e
+            val album = e.album.normalizeForSearch().trim()
+            val song = same.firstOrNull { it.album.normalizeForSearch().trim() == album }
+                ?: same.minBy { abs(it.durationMs - e.durationMs) }.takeIf { abs(it.durationMs - e.durationMs) <= SAME_SONG_MS }
+                ?: return@map e
+            e.copy(songId = song.id, albumId = song.albumId)
+        }
+    }
 
     data class HistoryMerge(
         /** Escutas que não existiam. */

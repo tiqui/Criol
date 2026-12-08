@@ -133,6 +133,35 @@ class MediaStoreIndex(private val context: Context) {
         return out
     }
 
+    /**
+     * Retrato das músicas dentro de [treeUris] segundo o índice: uma consulta leve que diz se
+     * alguma mudou, sem percorrer as pastas. null sem permissão ou em erro.
+     */
+    fun snapshot(treeUris: List<String>): AudioSnapshot? {
+        if (!hasPermission()) return null
+        return runCatching {
+            val prefixes = treeUris.map { AudioSnapshot.prefixFor(DocumentsContract.getTreeDocumentId(Uri.parse(it))) }
+            val builder = AudioSnapshot.Builder(prefixes)
+            val cols = arrayOf(
+                MediaStore.Audio.Media.VOLUME_NAME,
+                MediaStore.Audio.Media.RELATIVE_PATH,
+                MediaStore.Audio.Media.DISPLAY_NAME,
+                MediaStore.Audio.Media.SIZE,
+                MediaStore.Audio.Media.DATE_MODIFIED,
+            )
+            val cursor = context.contentResolver.query(
+                MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL), cols, null, null, null,
+            ) ?: return null
+            cursor.use { c ->
+                while (c.moveToNext()) {
+                    val key = key(c.getString(0) ?: continue, c.getString(1) ?: "", c.getString(2) ?: continue)
+                    builder.add(key, c.getLong(3), c.getLong(4))
+                }
+            }
+            builder.build()
+        }.getOrNull()
+    }
+
     /** Android 10 não tem a coluna de gênero na tabela de músicas: vem da tabela de gêneros. */
     private fun genresApi29(): Map<Long, String> = runCatching {
         val out = HashMap<Long, String>()

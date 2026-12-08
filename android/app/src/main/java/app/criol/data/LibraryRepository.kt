@@ -6,13 +6,13 @@ import android.net.Uri
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
 import java.io.File
 
 sealed interface ScanState {
@@ -28,8 +28,8 @@ class LibraryRepository(
     private val scope: CoroutineScope,
     private val settings: SettingsStore,
 ) {
-    private val cacheFile = File(context.filesDir, "library.json")
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
+    private val cacheStore = LibraryCacheStore(context.filesDir)
+    private val marks = ScanMarks(context)
     private val scanner = LibraryScanner(context)
 
     private val _library = MutableStateFlow(Library.EMPTY)
@@ -53,15 +53,34 @@ class LibraryRepository(
         return (s.folders.sorted() + "|" + s.lyricsFolders.sorted() + "|" + s.minDurationSeconds).toString()
     }
 
-    /**
-     * Abrir o app sem nada novo no aparelho não precisa varrer as pastas: o Android conta cada
-     * arquivo criado, apagado ou alterado, e se o contador é o mesmo da última leitura, nada mudou.
-     */
-    private fun nothingChangedSinceLastScan(): Boolean {
+    /** Precisa varrer as pastas? Compara o aparelho com a última varredura (ver [ScanPolicy]). */
+    private fun shouldScan(): Boolean {
         val s = settings.value
-        if (cache.songs.isEmpty() || cache.generations.isEmpty() || cache.scanKey != scanKey()) return false
-        if (!MediaStoreIndex.coversAll(s.folders + s.lyricsFolders)) return false
-        return mediaStore.generations() == cache.generations
+        val local = MediaStoreIndex.coversAll(s.folders + s.lyricsFolders)
+        val generations = if (local) mediaStore.generations()?.toString() else null
+        return ScanPolicy.shouldScan(
+            hasLibrary = cache.songs.isNotEmpty(),
+            sameFolders = marks.scanKey == scanKey(),
+            deviceUnchanged = generations != null && generations == marks.generations,
+            sinceLastScanMs = System.currentTimeMillis() - marks.scannedAt,
+            audio = ::compareAudio,
+        )
+    }
+
+    private fun compareAudio(): ScanPolicy.Audio {
+        val folders = settings.value.folders
+        val last = marks.fingerprint
+        if (!MediaStoreIndex.coversAll(folders) || last == ScanMarks.NOT_COVERED) return ScanPolicy.Audio.UNAVAILABLE
+        val now = mediaStore.snapshot(folders)?.fingerprint ?: return ScanPolicy.Audio.UNAVAILABLE
+        return when (last) {
+            null -> ScanPolicy.Audio.UNRECORDED
+            now -> ScanPolicy.Audio.UNCHANGED
+            else -> ScanPolicy.Audio.CHANGED
+        }
+    }
+
+    private suspend fun scanIfNeeded() {
+        if (withContext(Dispatchers.IO) { shouldScan() }) rescan(background = current.songs.isNotEmpty())
     }
 
     /** Com a permissão de ler músicas, a biblioteca se atualiza sozinha quando aparece arquivo novo. */
@@ -70,7 +89,7 @@ class LibraryRepository(
         observer = mediaStore.observe {
             scope.launch {
                 scanJob?.join()
-                if (settings.value.folders.isNotEmpty() && !nothingChangedSinceLastScan()) rescan(background = current.songs.isNotEmpty())
+                if (settings.value.folders.isNotEmpty()) scanIfNeeded()
             }
         }
     }
@@ -79,10 +98,7 @@ class LibraryRepository(
 
     fun init() {
         scope.launch(Dispatchers.IO) {
-            cache = runCatching {
-                if (cacheFile.exists()) json.decodeFromString<LibraryCache>(cacheFile.readText()) else LibraryCache()
-            }.getOrDefault(LibraryCache())
-            if (cache.version != LibraryCache.CACHE_VERSION) cache = LibraryCache()
+            cache = cacheStore.load()
             publish()
             _loaded.value = true
         }
@@ -91,7 +107,8 @@ class LibraryRepository(
     private var openScanRequested = false
 
     /**
-     * Escaneia ao abrir a tela do app (uma vez por processo). Não roda quando o processo
+     * Procura músicas novas ao abrir a tela do app (uma vez por processo), depois que ela já
+     * está desenhada, e só varre as pastas se algo nelas mudou. Não roda quando o processo
      * sobe só por causa do widget, do serviço de música ou do launcher lendo uma capa.
      */
     fun onAppOpened() {
@@ -102,8 +119,9 @@ class LibraryRepository(
             onMediaPermissionChanged()
             val s = settings.value
             if (s.scanOnStartup && s.folders.isNotEmpty()) {
-                val skip = withContext(Dispatchers.IO) { nothingChangedSinceLastScan() }
-                if (!skip) rescan(background = current.songs.isNotEmpty())
+                // Com a biblioteca na tela, deixa o app terminar de abrir antes de conferir as pastas.
+                if (current.songs.isNotEmpty()) delay(OPEN_CHECK_DELAY_MS)
+                scanIfNeeded()
             }
         }
     }
@@ -118,7 +136,8 @@ class LibraryRepository(
             try {
                 _scanState.value = ScanState.Running(ScanProgress("Procurando arquivos", 0, 0), background)
                 // Lido antes da varredura: o que mudar durante ela conta como mudança na próxima.
-                val generations = mediaStore.generations().orEmpty()
+                val generations = mediaStore.generations()?.toString()
+                val snapshot = mediaStore.snapshot(settings.value.folders)
                 val key = scanKey()
                 val prev = if (clearArt) {
                     scanner.artDir.listFiles()?.forEach { it.delete() }
@@ -129,19 +148,22 @@ class LibraryRepository(
                     lyricRoots = settings.value.lyricsFolders,
                     previous = prev,
                     minDurationMs = settings.value.minDurationSeconds * 1000L,
+                    parallelism = if (background) 2 else 4,
                 ) { p -> _scanState.value = ScanState.Running(p, background) }
                 // Nada mudou (o caso comum ao abrir o app): mantém a mesma biblioteca. Publicar uma
                 // nova, mesmo idêntica, fazia todas as telas recalcularem listas e ordenações.
                 val unchanged = result.songs == cache.songs && result.artColors == cache.artColors
-                val sameMarks = generations == cache.generations && key == cache.scanKey
-                cache = result.copy(generations = generations, scanKey = key)
+                val needsSave = !unchanged || result.noArt != cache.noArt
+                cache = result
                 if (!unchanged) publish()
-                if (!unchanged || !sameMarks) {
-                    runCatching {
-                        val tmp = File(cacheFile.parentFile, cacheFile.name + ".tmp")
-                        tmp.writeText(json.encodeToString(cache))
-                        if (!tmp.renameTo(cacheFile)) { cacheFile.delete(); tmp.renameTo(cacheFile) }
-                    }
+                // As marcas só valem com a biblioteca correspondente já gravada.
+                if (!needsSave || runCatching { cacheStore.save(result) }.isSuccess) {
+                    val covered = snapshot?.covers(result.songs.map { MediaStoreIndex.keyFor(Uri.parse(it.uri)) })
+                    marks.save(
+                        scanKey = key,
+                        generations = generations,
+                        fingerprint = if (covered == false) ScanMarks.NOT_COVERED else snapshot?.fingerprint,
+                    )
                 }
                 _scanState.value = ScanState.Finished(result.songs.size)
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -203,6 +225,38 @@ class LibraryRepository(
     }
 
     fun artPath(albumId: String): String? = current.artPath(albumId)
+
+    private companion object {
+        const val OPEN_CHECK_DELAY_MS = 2_500L
+    }
+}
+
+/** Como estava o aparelho na última varredura. Separado da biblioteca porque muda mais que ela. */
+private class ScanMarks(context: Context) {
+    private val prefs = context.getSharedPreferences("library_scan", Context.MODE_PRIVATE)
+
+    /** Pastas e filtros usados; se mudarem, é preciso varrer de novo. */
+    val scanKey: String? get() = prefs.getString("scanKey", null)
+
+    /** Contador de mudanças do aparelho (ver [MediaStoreIndex.generations]). */
+    val generations: String? get() = prefs.getString("generations", null)
+
+    /** Impressão digital das músicas das pastas (ver [AudioSnapshot]) ou [NOT_COVERED]. */
+    val fingerprint: String? get() = prefs.getString("fingerprint", null)
+
+    val scannedAt: Long get() = prefs.getLong("scannedAt", 0)
+
+    fun save(scanKey: String, generations: String?, fingerprint: String?) = prefs.edit()
+        .putString("scanKey", scanKey)
+        .putString("generations", generations)
+        .putString("fingerprint", fingerprint)
+        .putLong("scannedAt", System.currentTimeMillis())
+        .apply()
+
+    companion object {
+        /** O índice do Android não conhece as músicas destas pastas (ex.: .nomedia). */
+        const val NOT_COVERED = "-"
+    }
 }
 
 /** Índices em memória calculados a partir das faixas. */
@@ -220,9 +274,10 @@ class Library(
     private val artColors: Map<String, Int>,
     private val artDir: File?,
 ) {
-    private val songKeys = songs.map { "${it.title} ${it.artist} ${it.album}".normalizeForSearch() }
-    private val albumKeys = albums.map { "${it.name} ${it.artist}".normalizeForSearch() }
-    private val artistKeys = artists.map { it.name.normalizeForSearch() }
+    // Só a busca usa: calculado na primeira busca (fora da thread principal), não ao abrir o app.
+    private val songKeys by lazy { songs.map { "${it.title} ${it.artist} ${it.album}".normalizeForSearch() } }
+    private val albumKeys by lazy { albums.map { "${it.name} ${it.artist}".normalizeForSearch() } }
+    private val artistKeys by lazy { artists.map { it.name.normalizeForSearch() } }
 
     val isEmpty get() = songs.isEmpty()
 

@@ -14,8 +14,9 @@ android {
         applicationId = "app.criol"
         minSdk = 29
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        // Aparece em Configurações > Sobre: suba os dois a cada APK, para saber qual está instalado.
+        versionCode = 2
+        versionName = "1.1"
     }
 
     buildTypes {

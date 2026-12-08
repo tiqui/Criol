@@ -50,6 +50,8 @@ class LibraryScanner(private val context: Context) {
         lyricRoots: List<String>,
         previous: LibraryCache,
         minDurationMs: Long,
+        /** Arquivos lidos ao mesmo tempo (menos quando o app está em uso e a leitura é escondida). */
+        parallelism: Int = 4,
         onProgress: (ScanProgress) -> Unit,
     ): LibraryCache = withContext(Dispatchers.IO) {
         val files = mutableListOf<AudioFile>()
@@ -93,7 +95,7 @@ class LibraryScanner(private val context: Context) {
         }
         val index = if (needsTags) mediaStore.load() else emptyMap()
 
-        val workers = Dispatchers.IO.limitedParallelism(4)
+        val workers = Dispatchers.IO.limitedParallelism(parallelism)
         val songs = coroutineScope {
             files.map { f ->
                 async(workers) {
@@ -145,7 +147,6 @@ class LibraryScanner(private val context: Context) {
             songs = songs,
             artColors = artColors.filterKeys { it in albumIds },
             noArt = noArt.filterTo(HashSet()) { it in albumIds },
-            scannedAt = System.currentTimeMillis(),
         )
     }
 

@@ -34,6 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -69,7 +70,9 @@ fun HomeScreen(onAddFolder: () -> Unit) {
     val loaded by Graph.library.loaded.collectAsState()
     val data by Graph.userData.data.collectAsState()
     val settings by Graph.settings.settings.collectAsState()
-    val scan by Graph.library.scanState.collectAsState()
+    // Só interessa se está lendo: acompanhar o progresso redesenhava a tela inteira a cada passo.
+    val scanState = Graph.library.scanState.collectAsState()
+    val scanning by remember { derivedStateOf { scanState.value is ScanState.Running } }
     val nav = LocalNavigator.current
     var exploreSeed by rememberSaveable { mutableIntStateOf(0) }
 
@@ -101,7 +104,7 @@ fun HomeScreen(onAddFolder: () -> Unit) {
         }
         item { ScanBanner(showBackground = false) }
 
-        if (lib.isEmpty && (!loaded || scan is ScanState.Running)) return@LazyColumn
+        if (lib.isEmpty && (!loaded || scanning)) return@LazyColumn
         if (loaded && lib.isEmpty) {
             item {
                 EmptyState(

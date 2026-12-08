@@ -726,7 +726,7 @@ private fun HistoryData(count: Int) {
                 val raw = withContext(Dispatchers.IO) {
                     context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() }.orEmpty()
                 }
-                ProfileBackup.import(raw, Graph.listening, Graph.profile)
+                ProfileBackup.import(raw, Graph.listening, Graph.profile, Graph.library)
             }.onSuccess { summary -> Toast.makeText(context, summary.describe(), Toast.LENGTH_LONG).show() }
                 .onFailure { toast("Arquivo inválido: não é um backup nem um histórico do Criol") }
         }

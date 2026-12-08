@@ -77,7 +77,7 @@ Sem a permissão, tudo funciona como antes.
 Tudo fica no armazenamento interno do app:
 - `criol.db` (SQLite): favoritos, avaliações, reproduções, playlists e histórico de escuta. Cada
   mudança grava só a linha que mudou;
-- `library.json` (cache das tags), `queue.json` (fila; a posição fica nas preferências do app),
+- `library.bin` (cache das tags), `queue.json` (fila; a posição fica nas preferências do app),
   a pasta `art/` (capas), `profile.json` (perfil e resumos mensais), `mixes.json` (mixes geradas)
   e a foto do perfil.
 

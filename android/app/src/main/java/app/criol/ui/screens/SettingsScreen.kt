@@ -153,7 +153,7 @@ fun SettingsScreen(onAddFolder: () -> Unit) {
             }
             item { FastReadRow() }
             item {
-                SwitchRow("Escanear ao abrir o app", "Procura arquivos novos ou alterados sempre que o app inicia.", settings.scanOnStartup) {
+                SwitchRow("Escanear ao abrir o app", "Confere se há músicas novas depois que o app abre e só percorre as pastas se algo mudou. Sem a Leitura rápida, percorre no máximo a cada 6 horas.", settings.scanOnStartup) {
                     Graph.settings.update { s -> s.copy(scanOnStartup = it) }
                 }
             }
@@ -378,7 +378,11 @@ fun SettingsScreen(onAddFolder: () -> Unit) {
             item { GroupTitle("Sobre") }
             item {
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) {
-                    Text("Criol 1.0", color = colors.foreground, style = MaterialTheme.typography.titleMedium)
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    val version = remember {
+                        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
+                    }
+                    Text("Criol $version".trim(), color = colors.foreground, style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(4.dp))
                     Text(
                         "Player de música para as pastas do seu celular, sem servidor.",

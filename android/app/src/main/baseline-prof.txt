@@ -1,0 +1,4 @@
+# Código do app que o Android compila antes (em vez de interpretar nas primeiras aberturas).
+# As bibliotecas (Compose, Media3...) já trazem o perfil delas.
+HSPLapp/criol/**->**(**)**
+Lapp/criol/**;
