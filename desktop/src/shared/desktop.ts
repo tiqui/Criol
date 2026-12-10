@@ -1,0 +1,14 @@
+/** Conversa entre a interface e o app desktop sobre a bandeja e o fechar da janela. */
+
+/** O que fazer ao fechar a janela: perguntar, continuar em segundo plano ou sair. */
+export type CloseAction = 'ask' | 'background' | 'quit';
+
+export type PlayerCommand = 'next' | 'previous' | 'toggle';
+
+/** O que o ícone da bandeja mostra. Os textos vêm da interface, no idioma escolhido. */
+export interface TrayState {
+    /** "Título · Artista"; vazio quando não há música na fila. */
+    song: string;
+    playing: boolean;
+    labels: { next: string; nothing: string; open: string; pause: string; play: string; previous: string; quit: string };
+}

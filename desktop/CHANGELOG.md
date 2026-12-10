@@ -2,6 +2,28 @@
 
 As mudanças de cada versão do Criol para desktop e web.
 
+## [2.1.7] - 2026-12-10
+
+### Adicionado
+
+- Segundo plano no app desktop: ao fechar a janela, o Criol pergunta se fecha tudo ou continua
+  tocando, com a opção de não perguntar de novo. A escolha pode ser mudada em
+  Configurações > Reprodução.
+- Ícone perto do relógio no app desktop: o botão direito mostra a música atual e permite tocar,
+  pausar, avançar, voltar, abrir a janela ou sair.
+- Imagem do resumo mensal para redes sociais, em PNG ou JPG: resumo completo, um destaque ou só
+  os dados escolhidos, com seis estilos, seis combinações de cores e os formatos Story e Post.
+- Rodinha do mouse em cima do volume aumenta e diminui o som.
+- O carregamento da biblioteca vira o C do Criol, na tela inicial e no aviso do canto.
+
+### Mudado
+
+- Auto DJ refeito: escolhe músicas parecidas com as últimas que você escolheu, ignora as que você
+  pulou, evita repetir artista e, quando faltam parecidas, completa com o que combina com o
+  horário.
+- Em tela cheia, o player desliza até o centro ao desligar a letra (e de volta ao ligar).
+- "Seus tops", no perfil, mostra 5 artistas, 5 músicas e 5 gêneros.
+
 ## [2.1.6] - 2026-12-10
 
 ### Adicionado

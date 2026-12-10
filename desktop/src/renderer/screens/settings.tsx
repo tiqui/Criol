@@ -177,6 +177,15 @@ function PlaybackSection() {
                 <Row description={t('settings.playback.resumeQueueHint')} title={t('settings.playback.resumeQueue')}>
                     <Switch checked={s.resumeQueue} onChange={(v) => s.set({ resumeQueue: v })} />
                 </Row>
+                {isDesktopApp() && (
+                    <Row description={t('settings.playback.closeActionHint')} title={t('settings.playback.closeAction')}>
+                        <Select
+                            onChange={(v) => s.set({ closeAction: v })}
+                            options={(['ask', 'background', 'quit'] as const).map((value) => ({ label: t(`settings.playback.closeActions.${value}`), value }))}
+                            value={s.closeAction}
+                        />
+                    </Row>
+                )}
                 <Row title={t('settings.playback.skipBack')}>
                     <Select onChange={(v) => s.set({ skipBackSeconds: Number(v) })} options={seconds} value={String(s.skipBackSeconds)} />
                 </Row>

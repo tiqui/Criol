@@ -5,7 +5,7 @@ import { useParams } from 'react-router';
 import { BarStrip } from '@/components/bar-strip';
 import { Cover } from '@/components/cover';
 import { Page, Section } from '@/components/page';
-import { Empty } from '@/components/ui';
+import { Button, Empty } from '@/components/ui';
 import { formatListenMinutes } from '@/insights/format-minutes';
 import { monthKey, useListening } from '@/insights/listening-db';
 import { getMonthRange, type RankedItem } from '@/insights/listening-stats';
@@ -14,6 +14,7 @@ import { useProfile } from '@/insights/profile-store';
 import { useLibrary } from '@/library/store';
 import { formatDate, formatNumber } from '@/lib/format';
 
+import { openShareRecap } from './recap-share';
 import styles from './recap.module.css';
 
 function List({ items, round }: { items: RankedItem[]; round?: boolean }) {
@@ -70,6 +71,9 @@ export function RecapScreen() {
                 </h1>
                 <p className={styles.big}>{formatListenMinutes(t, recap.totalMs, i18n.language)}</p>
                 {diff !== null && <p className={styles.compare}>{diff >= 0 ? t('recap.more', { percent: diff }) : t('recap.less', { percent: -diff })}</p>}
+                <Button className={styles.shareButton} icon="image" onClick={() => openShareRecap(recap)} variant="primary">
+                    {t('recap.share.open')}
+                </Button>
             </header>
 
             <div className={styles.stats}>

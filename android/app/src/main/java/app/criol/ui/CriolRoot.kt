@@ -83,6 +83,7 @@ import app.criol.ui.screens.MixScreen
 import app.criol.ui.screens.PlaylistScreen
 import app.criol.ui.screens.PlaylistsScreen
 import app.criol.ui.screens.ProfileScreen
+import app.criol.ui.screens.RecapImageScreen
 import app.criol.ui.screens.RecapScreen
 import app.criol.ui.screens.monthTitle
 import app.criol.ui.screens.SearchScreen
@@ -196,6 +197,7 @@ fun CriolRoot(openPlayerSignal: Int) {
                             screen("playlist/{id}") { PlaylistScreen(it.arguments?.getString("id").orEmpty()) }
                             screen("profile") { ProfileScreen() }
                             screen("recap/{month}") { RecapScreen(it.arguments?.getString("month").orEmpty()) }
+                            screen("recap/{month}/image") { RecapImageScreen(it.arguments?.getString("month").orEmpty()) }
                             screen("mix/{id}") { MixScreen(it.arguments?.getString("id").orEmpty()) }
                             screen(
                                 "folder?path={path}",
@@ -303,6 +305,7 @@ private class AppNavigator(
     override fun settings() = go("settings")
     override fun profile() = go("profile")
     override fun recap(month: String) = go("recap/$month")
+    override fun recapImage(month: String) = go("recap/$month/image")
     override fun mix(id: String) = go("mix/$id")
     override fun back() {
         nav.popBackStack()

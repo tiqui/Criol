@@ -251,6 +251,9 @@ class PlayerController(
     private var autoDjBusy = false
     private var autoDjLastKey: String? = null
 
+    /** Músicas da fila que entraram sozinhas (Auto DJ ou rádio): pesam menos nas próximas escolhas. */
+    private val autoAdded = HashSet<String>()
+
     private fun maybeAutoDj() {
         val s = settings.value
         val radio = radioSeed
@@ -281,18 +284,19 @@ class PlayerController(
                     allowDuplicates = s.autoDjAllowDuplicates,
                     onlySimilar = s.autoDjOnlySimilar,
                 )
+                val autoIds = autoAdded.toSet()
                 val (songs, label) = withContext(Dispatchers.Default) {
-                    val dj = AutoDj(lib, userData.value)
+                    val dj = AutoDj(lib, userData.value, listening.entries.value, st.queue, autoIds)
                     if (opt.mode == AutoDj.MODE_ALBUMS) {
-                        val albums = dj.pickAlbums(current, st.queue.mapTo(HashSet()) { it.albumId }, opt)
+                        val albums = dj.pickAlbums(opt)
                         albums.flatMap { it.songs } to albumCountLabel(albums.size)
                     } else {
-                        val picked = dj.pickSongs(current, st.queue.mapTo(HashSet()) { it.id }, opt)
+                        val picked = dj.pickSongs(opt)
                         picked to songCountLabel(picked.size)
                     }
                 }
                 if (songs.isNotEmpty() && settings.value.autoDjEnabled) {
-                    addToQueue(songs)
+                    addToQueue(songs, auto = true)
                     _autoDjEvents.tryEmit("Auto DJ adicionou $label")
                 }
             } finally {
@@ -340,7 +344,7 @@ class PlayerController(
                         .build(seed, SongRadio.REFILL_SIZE, exclude, recent)
                 }
                 // O usuário pode ter trocado de fila enquanto calculava.
-                if (more.isNotEmpty() && radioSeed?.id == seed.id) addToQueue(more)
+                if (more.isNotEmpty() && radioSeed?.id == seed.id) addToQueue(more, auto = true)
             } finally {
                 autoDjBusy = false
             }
@@ -512,6 +516,7 @@ class PlayerController(
         if (songs.isEmpty()) return
         withController { c ->
             setRadio(radio)
+            autoAdded.clear()
             // No aleatório a lista entra na ordem original e o player sorteia a ordem de tocar,
             // começando por uma música qualquer. Desligar o aleatório depois volta à ordem original.
             val start = if (shuffle) songs.indices.random() else startIndex.coerceIn(0, songs.lastIndex)
@@ -567,6 +572,7 @@ class PlayerController(
 
     fun playNext(songs: List<Song>) {
         if (songs.isEmpty()) return
+        autoAdded -= songs.mapTo(HashSet()) { it.id }
         withController { c ->
             if (c.mediaItemCount == 0) {
                 playSongs(songs); return@withController
@@ -576,8 +582,11 @@ class PlayerController(
         }
     }
 
-    fun addToQueue(songs: List<Song>) {
+    fun addToQueue(songs: List<Song>) = addToQueue(songs, auto = false)
+
+    private fun addToQueue(songs: List<Song>, auto: Boolean) {
         if (songs.isEmpty()) return
+        for (s in songs) if (auto) autoAdded += s.id else autoAdded -= s.id
         withController { c ->
             if (c.mediaItemCount == 0) {
                 playSongs(songs); return@withController

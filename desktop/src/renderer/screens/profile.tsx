@@ -144,7 +144,7 @@ function ProfileContent() {
     const data = useMemo(() => {
         const from = range === 'all' ? 0 : Date.now() - RANGE_DAYS[range] * DAY_MS;
         const filtered = entries.filter((e) => e.playedAt >= from);
-        const summary = summarize(filtered, 10);
+        const summary = summarize(filtered, 5);
         const all = summarize(entries, 10);
         return {
             achievements: getAchievements(entries, all),

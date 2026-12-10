@@ -445,7 +445,7 @@ private fun TopLists(entries: List<ListenEntry>) {
     val summary by produceState<ListeningSummary?>(null, entries, range) {
         value = withContext(Dispatchers.Default) {
             val from = range.days?.let { System.currentTimeMillis() - it * app.criol.insights.DAY_MS } ?: 0L
-            summarize(entries.filter { it.playedAt >= from }, 10)
+            summarize(entries.filter { it.playedAt >= from }, 5)
         }
     }
 
@@ -474,7 +474,7 @@ private fun TopLists(entries: List<ListenEntry>) {
         Spacer(Modifier.height(8.dp))
         if (s.topArtists.isEmpty()) Text("—", color = colors.foregroundMuted)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(end = 4.dp)) {
-            items(s.topArtists.take(8).withIndex().toList(), key = { it.value.id }) { (i, artist) ->
+            items(s.topArtists.withIndex().toList(), key = { it.value.id }) { (i, artist) ->
                 val libArtist = lib.artistsById[lib.artistIdFor(artist.name)]
                 Column(
                     Modifier
@@ -516,7 +516,7 @@ private fun TopLists(entries: List<ListenEntry>) {
         Text("Top gêneros", style = MaterialTheme.typography.titleMedium, color = colors.foreground)
         Spacer(Modifier.height(8.dp))
         val maxGenre = (s.topGenres.firstOrNull()?.listenedMs ?: 1L).coerceAtLeast(1L)
-        s.topGenres.take(8).forEach { g ->
+        s.topGenres.forEach { g ->
             Row(Modifier.fillMaxWidth()) {
                 Text(g.name, style = MaterialTheme.typography.bodyMedium, color = colors.foreground, modifier = Modifier.weight(1f), maxLines = 1)
                 Text(formatListenMinutes(g.listenedMs), style = MaterialTheme.typography.bodySmall, color = colors.foregroundMuted)

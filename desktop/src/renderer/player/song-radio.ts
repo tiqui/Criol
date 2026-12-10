@@ -5,7 +5,7 @@ import type { ListenEntry } from '@/insights/listening-db';
 import type { Library } from '@/library/library';
 import type { UserData } from '@/library/store';
 
-import { weightedOrder } from './auto-dj';
+import { mainArtist, namesOf, relations, titleKey, weightedOrder, yearGap } from './similarity';
 
 /**
  * "Rádio da música": a partir de uma música, monta uma fila de faixas parecidas que nunca acaba
@@ -30,20 +30,9 @@ export const RADIO_REFILL_AT = 5;
 
 const MAX_PER_ALBUM = 2;
 const MAX_PER_ARTIST = 3;
-const SESSION_WINDOW_MS = 45 * 60 * 1000;
 const RECENT_MS = 3 * 60 * 60 * 1000;
-const VERSION_NOISE = /\s*[([][^)\]]*[)\]]\s*|\s+-\s+.*$/g;
 
-const mainArtist = (s: Song) => normalizeText(s.artists[0] || s.artist);
 const genresOf = (s: Song) => new Set(s.genres.map(normalizeText));
-const namesOf = (s: Song) => [...s.artists, ...(s.albumArtist ? [s.albumArtist] : [])].map(normalizeText);
-const yearGap = (a: Song, b: Song) => (a.year > 0 && b.year > 0 ? Math.abs(a.year - b.year) : 99);
-
-/** "Música (Ao Vivo)" e "Música - Remaster 2011" contam como a mesma música. */
-export const titleKey = (s: Song) => {
-    const base = normalizeText(s.title.replace(VERSION_NOISE, ' ')) || normalizeText(s.title);
-    return `${mainArtist(s)}|${base}`;
-};
 
 const normalizeWeights = (map: Map<string, number>) => {
     const top = Math.max(0, ...map.values());
@@ -74,41 +63,9 @@ export function buildRadio(
     for (const r of recent.slice(-5)) for (const g of genresOf(r)) genres.set(g, Math.min(1, (genres.get(g) || 0) + 0.35));
     const genreTotal = Math.max(1e-9, [...genres.values()].reduce((a, b) => a + b, 0));
 
-    const rel = new Map<string, number>();
-    for (const s of library.songs) {
-        const names = new Set(namesOf(s));
-        if (![...names].some((n) => seedArtists.has(n))) continue;
-        for (const n of names) if (!seedArtists.has(n)) rel.set(n, (rel.get(n) || 0) + 1);
-    }
-    const together = new Map<string, number>();
-    const sorted = history;
-    const windowOf = (from: number, to: number) => {
-        let lo = 0;
-        let hi = sorted.length;
-        while (lo < hi) {
-            const mid = (lo + hi) >>> 1;
-            if (sorted[mid].playedAt < from) lo = mid + 1;
-            else hi = mid;
-        }
-        const out: ListenEntry[] = [];
-        for (let i = lo; i < sorted.length && sorted[i].playedAt <= to; i += 1) out.push(sorted[i]);
-        return out;
-    };
-    for (const anchor of sorted) {
-        const strong = anchor.songId === seed.id;
-        if (!strong && !anchor.artists.some((a) => seedArtists.has(normalizeText(a.name)))) continue;
-        const w = strong ? 1 : 0.4;
-        for (const e of windowOf(anchor.playedAt - SESSION_WINDOW_MS, anchor.playedAt + SESSION_WINDOW_MS)) {
-            if (e.songId === anchor.songId) continue;
-            together.set(e.songId, (together.get(e.songId) || 0) + w);
-            for (const a of e.artists) {
-                const k = normalizeText(a.name);
-                if (!seedArtists.has(k)) rel.set(k, (rel.get(k) || 0) + 0.5 * w);
-            }
-        }
-    }
-    const related = normalizeWeights(rel);
-    const heardTogether = normalizeWeights(together);
+    const links = relations(library, history, new Set([seed.id]), seedArtists);
+    const related = normalizeWeights(links.artists);
+    const heardTogether = normalizeWeights(links.songs);
     const favorites = new Set(user.favoriteSongs);
 
     const score = (s: Song) => {

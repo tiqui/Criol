@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
 
@@ -44,12 +44,62 @@ function openPlayerOptions(at: HTMLElement) {
     ]);
 }
 
+const MOVE_MS = 520;
+const MOVE_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
+
+/**
+ * Abrir e fechar a letra ou a fila: o player desliza até o novo lugar, em vez de pular, e o
+ * painel aparece ou some aos poucos. Trocar no meio do caminho continua de onde estava.
+ */
+function useSidePanel(initial: Tab, animated: boolean) {
+    const [tab, setTab] = useState<Tab>(initial);
+    /** Painel que está saindo e o lugar onde ele estava. */
+    const [leaving, setLeaving] = useState<null | { box: React.CSSProperties; tab: Tab }>(null);
+    const playerRef = useRef<HTMLDivElement>(null);
+    const panelRef = useRef<HTMLDivElement>(null);
+    const before = useRef<DOMRect | null>(null);
+    const moving = useRef<Animation | null>(null);
+
+    const change = (value: Tab) => {
+        const toggled = (tab === 'none') !== (value === 'none');
+        const still = !animated || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (toggled && !still) {
+            before.current = playerRef.current?.getBoundingClientRect() ?? null;
+            const panel = value === 'none' ? panelRef.current : null;
+            setLeaving(panel && { box: { height: panel.offsetHeight, left: panel.offsetLeft, top: panel.offsetTop, width: panel.offsetWidth }, tab });
+        }
+        setTab(value);
+    };
+
+    useLayoutEffect(() => {
+        const from = before.current;
+        const el = playerRef.current;
+        before.current = null;
+        if (!from || !el) return;
+        moving.current?.cancel();
+        const to = el.getBoundingClientRect();
+        if (!to.width) return;
+        const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+        const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+        const start = `translate(${dx}px, ${dy}px) scale(${from.width / to.width})`;
+        moving.current = el.animate([{ transform: start }, { transform: 'none' }], { duration: MOVE_MS, easing: MOVE_EASE });
+    }, [tab]);
+
+    useEffect(() => {
+        if (!leaving) return undefined;
+        const timer = setTimeout(() => setLeaving(null), 220);
+        return () => clearTimeout(timer);
+    }, [leaving]);
+
+    return { change, leaving, panelRef, playerRef, tab };
+}
+
 /** Player em tela cheia: capa grande, controles, letra e fila. */
 export function FullPlayer() {
     const { t } = useTranslation();
     const song = useCurrentSong();
     const isMobile = useIsMobile();
-    const [tab, setTab] = useState<Tab>(() => (window.matchMedia('(max-width: 768px)').matches ? 'none' : 'lyrics'));
+    const { change: setTab, leaving, panelRef, playerRef, tab } = useSidePanel(isMobile ? 'none' : 'lyrics', !isMobile);
     const blur = useSettings((s) => s.playerBlur);
     const skipBack = useSettings((s) => s.skipBackSeconds);
     const skipForward = useSettings((s) => s.skipForwardSeconds);
@@ -74,6 +124,9 @@ export function FullPlayer() {
     useEffect(() => {
         if (pathname !== openedAt.current) setFullscreen(false);
     }, [pathname]);
+
+    // Ao fechar, o mesmo painel fica até sumir (a letra não recarrega).
+    const shownTab = tab === 'none' && leaving ? leaving.tab : tab;
 
     if (!song) return null;
     const artist = libraryState().library.artistByName(song.artists[0] || song.artist);
@@ -119,7 +172,7 @@ export function FullPlayer() {
             </div>
 
             <div className={styles.body}>
-                <div className={styles.left}>
+                <div className={styles.left} ref={playerRef}>
                     <div
                         className={styles.coverBox}
                         onTouchStart={(e) => {
@@ -160,15 +213,15 @@ export function FullPlayer() {
                     )}
                 </div>
 
-                {tab !== 'none' && (
-                    <div className={styles.right}>
+                {shownTab !== 'none' && (
+                    <div aria-hidden={tab === 'none'} className={clsx(styles.right, tab === 'none' && styles.leaving)} ref={panelRef} style={tab === 'none' ? leaving?.box : undefined}>
                         {isMobile && (
                             <div className={styles.tabHead}>
-                                <strong>{tab === 'lyrics' ? t('player.lyrics') : t('player.queue')}</strong>
+                                <strong>{shownTab === 'lyrics' ? t('player.lyrics') : t('player.queue')}</strong>
                                 <IconButton icon="close" label={t('common.close')} onClick={() => setTab('none')} size={34} />
                             </div>
                         )}
-                        <div className={styles.tabBody}>{tab === 'lyrics' ? <LyricsView large /> : <QueueView />}</div>
+                        <div className={styles.tabBody}>{shownTab === 'lyrics' ? <LyricsView large /> : <QueueView />}</div>
                     </div>
                 )}
             </div>

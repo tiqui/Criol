@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
+import type { CloseAction } from '@shared/desktop';
+
 export type SongSort = 'added' | 'album' | 'artist' | 'duration' | 'plays' | 'title' | 'year';
 export type AlbumSort = 'added' | 'artist' | 'name' | 'plays' | 'random' | 'year';
 export type ArtistSort = 'albums' | 'name' | 'plays' | 'songs';
@@ -21,6 +23,8 @@ export interface Settings {
     skipForwardSeconds: number;
     showRatings: boolean;
     resumeQueue: boolean;
+    /** App desktop: o que o X da janela faz. */
+    closeAction: CloseAction;
     albumsAsGrid: boolean;
     songSort: SongSort;
     songSortDesc: boolean;
@@ -60,6 +64,7 @@ export const DEFAULT_SETTINGS: Settings = {
     autoDjMode: 'songs',
     autoDjStrategy: 'similar',
     autoDjTiming: 1,
+    closeAction: 'ask',
     coverColors: true,
     language: 'system',
     lyricsFolders: [],

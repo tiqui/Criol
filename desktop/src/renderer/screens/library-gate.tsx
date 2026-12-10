@@ -2,8 +2,9 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
+import { LogoLoader } from '@/components/logo-loader';
 import { Page } from '@/components/page';
-import { Button, Empty, Spinner } from '@/components/ui';
+import { Button, Empty } from '@/components/ui';
 import { activateSource, syncLibrary, useLibrary } from '@/library/store';
 import { routes } from '@/lib/nav';
 import { getSource, useActiveConfig } from '@/sources/store';
@@ -51,7 +52,7 @@ export function LibraryGate({ children }: { children: ReactNode }) {
     if (!loaded || (empty && syncing)) {
         return (
             <div className={styles.loading}>
-                <Spinner size={28} />
+                <LogoLoader size={64} />
                 <strong>{t('library.loading')}</strong>
                 {progress && (
                     <span>

@@ -76,6 +76,7 @@ interface Navigator {
     fun settings()
     fun profile()
     fun recap(month: String)
+    fun recapImage(month: String)
     fun mix(id: String)
     fun back()
 }

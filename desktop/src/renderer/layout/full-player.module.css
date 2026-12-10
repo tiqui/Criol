@@ -86,6 +86,9 @@
 }
 
 .left {
+    /* Na frente do painel enquanto os dois se cruzam. */
+    position: relative;
+    z-index: 1;
     display: flex;
     flex-direction: column;
     gap: 18px;
@@ -178,6 +181,33 @@
     max-width: 640px;
     height: 100%;
     min-height: 0;
+}
+
+/* O player desliza (useSidePanel); o painel entra e sai junto. */
+.full:not(.mobile) .right {
+    animation: panel-in 0.42s cubic-bezier(0.32, 0.72, 0, 1) 0.06s backwards;
+}
+
+.full:not(.mobile) .leaving {
+    position: absolute;
+    flex: none;
+    max-width: none;
+    pointer-events: none;
+    animation: panel-out 0.2s ease-out forwards;
+}
+
+@keyframes panel-in {
+    from {
+        opacity: 0;
+        transform: translateX(48px);
+    }
+}
+
+@keyframes panel-out {
+    to {
+        opacity: 0;
+        transform: translateX(64px);
+    }
 }
 
 .tab-body {

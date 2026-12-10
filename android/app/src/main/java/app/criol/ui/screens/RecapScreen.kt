@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
@@ -86,7 +87,7 @@ fun monthTitle(month: String, withYear: Boolean = true): String {
 private val BlueHighlight = Color(0xFF2FB8FF)
 private val YellowHighlight = Color(0xFFFFD23F)
 
-private fun Library.artistArt(name: String, albumId: String) =
+internal fun Library.artistArt(name: String, albumId: String) =
     artistsById[artistIdFor(name)]?.artPath ?: artPath(albumId)
 
 @Composable
@@ -168,21 +169,29 @@ private fun HighlightTile(label: String, value: String, color: Color, art: Strin
 // Página do resumo
 // ----------------------------------------------------------------------
 
+/** Resumo do mês: o guardado no perfil ou, no mês atual, o calculado na hora (null enquanto calcula). */
 @Composable
-fun RecapScreen(month: String) {
-    val nav = LocalNavigator.current
+internal fun rememberRecap(month: String): MonthlyRecap? {
     val profile by Graph.profile.profile.collectAsState()
     val entries by Graph.listening.entries.collectAsState()
-    val lib by Graph.library.library.collectAsState()
-    val context = LocalContext.current
-    val colors = Criol.colors
     val saved = profile.recaps[month]
     val recap by produceState(saved, saved, entries, month) {
         value = saved ?: withContext(Dispatchers.Default) { runCatching { buildMonthlyRecap(entries, month) }.getOrNull() }
     }
-    LaunchedEffect(saved != null) { if (saved != null) Graph.profile.markRecapSeen(month) }
+    return recap
+}
 
-    val r = recap
+@Composable
+fun RecapScreen(month: String) {
+    val nav = LocalNavigator.current
+    val profile by Graph.profile.profile.collectAsState()
+    val lib by Graph.library.library.collectAsState()
+    val context = LocalContext.current
+    val colors = Criol.colors
+    val saved = month in profile.recaps
+    LaunchedEffect(saved) { if (saved) Graph.profile.markRecapSeen(month) }
+
+    val r = rememberRecap(month)
     if (r == null || r.totalMs <= 0) {
         Column(Modifier.fillMaxSize()) {
             TopBar("", onBack = { nav.back() })
@@ -240,6 +249,11 @@ fun RecapScreen(month: String) {
                         Spacer(Modifier.width(6.dp))
                         Text("Salvar")
                     }
+                }
+                OutlinedButton(onClick = { nav.recapImage(month) }) {
+                    Icon(Icons.Rounded.Image, null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Criar imagem para postar")
                 }
                 Spacer(Modifier.height(12.dp))
             }

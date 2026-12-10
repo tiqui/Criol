@@ -15,8 +15,8 @@ android {
         minSdk = 29
         targetSdk = 37
         // Aparece em Configurações > Sobre: suba os dois a cada APK, para saber qual está instalado.
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 4
+        versionName = "1.3"
     }
 
     buildTypes {

@@ -1,0 +1,91 @@
+/* Um ciclo: o arco gira como um carregamento comum, abre até virar o C do ícone, o ponto aparece,
+   o C descansa um instante e o arco se recolhe. Ele termina exatamente onde o giro recomeça
+   (meia volta adiante), por isso o loop não tem emenda. Sem animação, fica o C parado. */
+.loader {
+    flex-shrink: 0;
+    animation: loader-turn 2.8s infinite;
+}
+
+.arc {
+    fill: none;
+    stroke: #3574fc;
+    stroke-dasharray: 75 100;
+    stroke-linecap: round;
+    stroke-width: 9;
+    animation: loader-arc 2.8s infinite;
+}
+
+.dot {
+    fill: var(--fg);
+    transform-origin: 54px 54px;
+    animation: loader-dot 2.8s infinite;
+}
+
+@keyframes loader-turn {
+    0% {
+        transform: rotate(-540deg);
+        animation-timing-function: cubic-bezier(0.3, 0.5, 0.4, 1);
+    }
+
+    56%,
+    100% {
+        transform: rotate(0deg);
+    }
+}
+
+@keyframes loader-arc {
+    0%,
+    28% {
+        stroke: var(--fg-muted);
+        stroke-dasharray: 25 100;
+        stroke-dashoffset: 0;
+        stroke-width: 5.5;
+        animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1);
+    }
+
+    56%,
+    84% {
+        stroke: #3574fc;
+        stroke-dasharray: 75 100;
+        stroke-dashoffset: 0;
+        stroke-width: 9;
+        animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+    }
+
+    100% {
+        stroke: var(--fg-muted);
+        stroke-dasharray: 25 100;
+        stroke-dashoffset: -50;
+        stroke-width: 5.5;
+    }
+}
+
+@keyframes loader-dot {
+    0%,
+    46% {
+        transform: scale(0);
+        animation-timing-function: ease-out;
+    }
+
+    58% {
+        transform: scale(1.25);
+    }
+
+    65%,
+    84% {
+        transform: scale(1);
+    }
+
+    92%,
+    100% {
+        transform: scale(0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .loader,
+    .arc,
+    .dot {
+        animation: none;
+    }
+}

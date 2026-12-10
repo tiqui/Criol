@@ -5,8 +5,6 @@ import app.criol.data.Song
 import app.criol.data.UserData
 import app.criol.data.normalizeForSearch
 import app.criol.insights.ListenEntry
-import kotlin.math.abs
-import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -51,7 +49,7 @@ class SongRadio(
 
         val scored = candidates.mapNotNull { s -> score(ctx, s).takeIf { it > 0 }?.let { s to it } }
         // Peso elevado: as mais parecidas aparecem bem mais, mas ainda há surpresa.
-        val ordered = weightedOrder(scored.map { it.first to it.second.pow(1.6) })
+        val ordered = Similarity.weightedOrder(scored.map { it.first to it.second.pow(1.6) }, random)
 
         val picked = ArrayList<Song>(size)
         val taken = HashSet<String>()
@@ -65,7 +63,7 @@ class SongRadio(
             if (s.id in taken) return false
             val tk = titleKey(s)
             if (tk in titles) return false
-            val artist = mainArtist(s)
+            val artist = Similarity.mainArtist(s)
             if (caps) {
                 if ((perAlbum[s.albumId] ?: 0) >= MAX_PER_ALBUM) return false
                 val cap = if (artist in ctx.seedArtists) seedArtistCap else MAX_PER_ARTIST
@@ -90,7 +88,7 @@ class SongRadio(
         }
         if (picked.size < size) {
             val rest = candidates.filter { it.id !in taken }
-                .sortedBy { s -> yearGap(seed, s) + random.nextDouble() * 6 }
+                .sortedBy { s -> Similarity.yearGap(seed, s) + random.nextDouble() * 6 }
             for (s in rest) {
                 if (picked.size >= size) break
                 tryAdd(s, caps = false)
@@ -102,7 +100,7 @@ class SongRadio(
     // ------------------------------------------------------------------
 
     private inner class Profile(val seed: Song, recent: List<Song>) {
-        val seedArtists: Set<String> = (seed.artists + seed.albumArtists).map { it.normalizeForSearch() }.toSet()
+        val seedArtists: Set<String> = Similarity.namesOf(seed).toSet()
 
         /** gênero normalizado -> peso (semente 1.0, faixas recentes 0.35 cada, no máximo 1.0). */
         val genres: Map<String, Double> = buildMap<String, Double> {
@@ -121,41 +119,16 @@ class SongRadio(
         val heardTogether: Map<String, Double>
 
         init {
-            val rel = HashMap<String, Double>()
-            // Participações: quem aparece em faixas junto com o artista da semente.
-            for (s in library.songs) {
-                val names = (s.artists + s.albumArtists).map { it.normalizeForSearch() }.toSet()
-                if (names.none { it in seedArtists }) continue
-                for (n in names) if (n !in seedArtists) rel[n] = (rel[n] ?: 0.0) + 1.0
-            }
-            // Histórico: o que tocou perto (no tempo) da semente ou do artista dela.
-            val together = HashMap<String, Double>()
-            val anchors = history.filter { e ->
-                e.songId == seed.id || e.artists.any { it.normalizeForSearch() in seedArtists }
-            }
-            for (a in anchors) {
-                val strong = a.songId == seed.id
-                val from = a.playedAt - SESSION_WINDOW_MS
-                val to = a.playedAt + SESSION_WINDOW_MS
-                for (e in window(from, to)) {
-                    if (e.songId == a.songId) continue
-                    val w = if (strong) 1.0 else 0.4
-                    together[e.songId] = (together[e.songId] ?: 0.0) + w
-                    for (n in e.artists) {
-                        val k = n.normalizeForSearch()
-                        if (k !in seedArtists) rel[k] = (rel[k] ?: 0.0) + 0.5 * w
-                    }
-                }
-            }
-            related = normalize(rel)
-            heardTogether = normalize(together)
+            val links = Similarity.relations(library, history, setOf(seed.id), seedArtists)
+            related = normalize(links.artists)
+            heardTogether = normalize(links.songs)
         }
     }
 
     private fun score(ctx: Profile, s: Song): Double {
         val genres = genresOf(s)
         val genre = genres.sumOf { ctx.genres[it] ?: 0.0 } / ctx.genreTotal
-        val names = (s.artists + s.albumArtists).map { it.normalizeForSearch() }
+        val names = Similarity.namesOf(s)
         val sameArtist = names.any { it in ctx.seedArtists }
         val related = names.maxOfOrNull { ctx.related[it] ?: 0.0 } ?: 0.0
         val together = ctx.heardTogether[s.id] ?: 0.0
@@ -167,7 +140,7 @@ class SongRadio(
         if (sameArtist) score += 3.0
         score += 2.5 * related
         score += 4.5 * together
-        val gap = yearGap(ctx.seed, s)
+        val gap = Similarity.yearGap(ctx.seed, s)
         score += when {
             gap <= 3 -> 1.2
             gap <= 8 -> 0.6
@@ -181,39 +154,19 @@ class SongRadio(
         return score
     }
 
-    /** Escutas entre [from] e [to] (histórico ordenado por horário). */
-    private fun window(from: Long, to: Long): List<ListenEntry> {
-        var lo = 0
-        var hi = history.size
-        while (lo < hi) {
-            val mid = (lo + hi) ushr 1
-            if (history[mid].playedAt < from) lo = mid + 1 else hi = mid
-        }
-        val out = ArrayList<ListenEntry>()
-        var i = lo
-        while (i < history.size && history[i].playedAt <= to) out += history[i++]
-        return out
-    }
-
     /** Reordena para o mesmo artista não tocar duas vezes seguidas (quando der). */
     private fun spaceArtists(songs: List<Song>, previous: Song): List<Song> {
         val pool = songs.toMutableList()
         val out = ArrayList<Song>(songs.size)
-        var last = mainArtist(previous)
+        var last = Similarity.mainArtist(previous)
         while (pool.isNotEmpty()) {
-            val i = pool.indexOfFirst { mainArtist(it) != last }.takeIf { it >= 0 } ?: 0
+            val i = pool.indexOfFirst { Similarity.mainArtist(it) != last }.takeIf { it >= 0 } ?: 0
             val s = pool.removeAt(i)
             out += s
-            last = mainArtist(s)
+            last = Similarity.mainArtist(s)
         }
         return out
     }
-
-    /** Sorteio ponderado sem reposição (Efraimidis–Spirakis), devolvendo a ordem toda. */
-    private fun <T> weightedOrder(items: List<Pair<T, Double>>): List<T> =
-        items.map { (item, w) -> item to (ln(random.nextDouble().coerceAtLeast(1e-12)) / w) }
-            .sortedByDescending { it.second }
-            .map { it.first }
 
     private fun normalize(map: Map<String, Double>): Map<String, Double> {
         val top = map.values.maxOrNull() ?: return emptyMap()
@@ -222,10 +175,6 @@ class SongRadio(
     }
 
     private fun genresOf(s: Song) = Library.splitGenres(s.genre).map { it.normalizeForSearch() }.toSet()
-
-    private fun mainArtist(s: Song) = (s.artists.firstOrNull() ?: s.artist).normalizeForSearch()
-
-    private fun yearGap(a: Song, b: Song) = if (a.year > 0 && b.year > 0) abs(a.year - b.year) else 99
 
     companion object {
         /** Tamanho da fila ao começar o rádio (fora a semente). */
@@ -239,7 +188,6 @@ class SongRadio(
 
         private const val MAX_PER_ALBUM = 2
         private const val MAX_PER_ARTIST = 3
-        private const val SESSION_WINDOW_MS = 45 * 60 * 1000L
         private const val RECENT_MS = 3 * 60 * 60 * 1000L
 
         private val versionNoise = Regex("""\s*[(\[][^)\]]*[)\]]\s*|\s+-\s+.*$""")

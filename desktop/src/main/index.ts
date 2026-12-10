@@ -3,6 +3,7 @@ import { promises as fs } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { registerBackground, showWindow, watchClose } from './background';
 import { migrateLegacyUserData } from './legacy-data';
 import { indexLyricsFolders, readLyricsFile } from './lyrics-folders';
 import {
@@ -75,10 +76,15 @@ async function createWindow() {
         y: state.y,
     });
     if (state.maximized) mainWindow.maximize();
+    watchClose(mainWindow);
 
     // Mostra assim que a página pintar; se o evento não vier, mostra ao terminar de carregar.
+    let revealed = false;
     const reveal = () => {
-        if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.isVisible()) mainWindow.show();
+        // Só uma vez: a janela pode ter ido para segundo plano logo depois de abrir.
+        if (revealed || !mainWindow || mainWindow.isDestroyed()) return;
+        revealed = true;
+        if (!mainWindow.isVisible()) mainWindow.show();
     };
     mainWindow.once('ready-to-show', reveal);
     mainWindow.webContents.once('did-finish-load', () => setTimeout(reveal, 150));
@@ -125,7 +131,8 @@ function registerMediaProtocol() {
             const response = await net.fetch(pathToFileURL(file).toString()).catch(() => null);
             if (!response || !response.ok) return new Response('Not found', { status: 404 });
             return new Response(response.body, {
-                headers: { 'Cache-Control': 'max-age=31536000', 'Content-Type': 'image/jpeg' },
+                // Liberado para o canvas: a imagem do resumo mensal desenha as capas.
+                headers: { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'max-age=31536000', 'Content-Type': 'image/jpeg' },
             });
         }
         return new Response('Not found', { status: 404 });
@@ -178,19 +185,18 @@ function registerIpc() {
 if (!app.requestSingleInstanceLock()) {
     app.quit();
 } else {
-    app.on('second-instance', () => {
-        if (!mainWindow) return;
-        if (mainWindow.isMinimized()) mainWindow.restore();
-        mainWindow.focus();
-    });
+    // Abrir o app de novo traz a janela de volta, inclusive do segundo plano.
+    app.on('second-instance', showWindow);
 
     app.whenReady().then(async () => {
         app.setAppUserModelId('app.criol');
         registerMediaProtocol();
         registerIpc();
+        registerBackground(() => (mainWindow && !mainWindow.isDestroyed() ? mainWindow : null));
         await createWindow();
         app.on('activate', () => {
             if (BrowserWindow.getAllWindows().length === 0) void createWindow();
+            else showWindow();
         });
     });
 

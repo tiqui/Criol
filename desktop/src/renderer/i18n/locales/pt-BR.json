@@ -195,6 +195,22 @@
         "songCount_other": "{{formatted}} músicas",
         "songCount_zero": "{{formatted}} músicas"
     },
+    "desktop": {
+        "close": {
+            "background": "Deixar em segundo plano",
+            "quit": "Fechar tudo",
+            "remember": "Não perguntar de novo",
+            "rememberHint": "Dá para mudar depois em Configurações > Reprodução.",
+            "text": "Em segundo plano a música continua tocando, e o ícone do Criol perto do relógio abre a janela e controla o player.",
+            "title": "Fechar o Criol?"
+        },
+        "tray": {
+            "next": "Próxima música",
+            "open": "Abrir o Criol",
+            "previous": "Música anterior",
+            "quit": "Sair"
+        }
+    },
     "home": {
         "explore": "Explorar",
         "favoriteAlbums": "Álbuns favoritos",
@@ -457,6 +473,68 @@
         "perDay": "Minutos por dia",
         "readyMessage": "Seu resumo de {{month}} está pronto.",
         "readyTitle": "Resumo do mês",
+        "share": {
+            "arts": {
+                "cover": "Capa",
+                "equalizer": "Equalizador",
+                "glow": "Luzes",
+                "mosaic": "Mosaico",
+                "vinyl": "Vinil",
+                "waves": "Ondas"
+            },
+            "busiestFact": "Dia mais animado: {{day}}, com {{minutes}}",
+            "colors": "Cores",
+            "content": "O que mostrar",
+            "contents": {
+                "albums": "Top álbuns",
+                "artist": "Artista do mês",
+                "artists": "Top artistas",
+                "custom": "Personalizado",
+                "full": "Completo",
+                "genres": "Top gêneros",
+                "minutes": "Minutos",
+                "song": "Música do mês",
+                "songs": "Top músicas"
+            },
+            "copied": "Imagem copiada",
+            "copy": "Copiar",
+            "failed": "Não foi possível criar a imagem",
+            "format": "Formato",
+            "labels": {
+                "albums": "Meus álbuns",
+                "artistOfMonth": "Meu artista do mês",
+                "artists": "Meus artistas",
+                "genres": "Meus gêneros",
+                "minutes": "Minutos ouvindo",
+                "songOfMonth": "Minha música do mês",
+                "songs": "Minhas músicas"
+            },
+            "open": "Criar imagem",
+            "palettes": {
+                "coral": "Coral",
+                "cream": "Creme",
+                "grape": "Uva",
+                "lime": "Lima",
+                "mine": "Cor do perfil",
+                "night": "Noite"
+            },
+            "post": "Post (4:5)",
+            "preview": "Prévia da imagem",
+            "sections": {
+                "albums": "Álbuns",
+                "artists": "Artistas",
+                "cover": "Capa",
+                "genres": "Gêneros",
+                "minutes": "Minutos",
+                "numbers": "Outros números",
+                "songs": "Músicas"
+            },
+            "share": "Compartilhar",
+            "showName": "Mostrar meu nome",
+            "story": "Story (9:16)",
+            "style": "Estilo",
+            "title": "Imagem do resumo"
+        },
         "soFar": "Até agora",
         "title": "Resumo do mês",
         "topAlbums": "Álbuns do mês",
@@ -499,7 +577,7 @@
             "allowDuplicates": "Permitir repetidas",
             "count": "Quantas por vez",
             "enabled": "Ligar o Auto DJ",
-            "hint": "Quando a fila está acabando, adiciona músicas parecidas com a atual.",
+            "hint": "Quando a fila está acabando, adiciona músicas parecidas com as últimas que você escolheu. Se faltarem, completa com o que combina com você neste horário.",
             "mode": "Adicionar",
             "random": "Aleatórias",
             "similar": "Parecidas",
@@ -558,6 +636,13 @@
             "webFolder": "Pasta do navegador"
         },
         "playback": {
+            "closeAction": "Ao fechar a janela",
+            "closeActionHint": "Em segundo plano, a música continua e o ícone perto do relógio controla o player.",
+            "closeActions": {
+                "ask": "Perguntar",
+                "background": "Segundo plano",
+                "quit": "Fechar tudo"
+            },
             "resumeQueue": "Retomar a fila",
             "resumeQueueHint": "Ao abrir, volta na mesma música e posição.",
             "scrobble": "Registrar reproduções no servidor",

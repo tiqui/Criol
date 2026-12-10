@@ -1,4 +1,5 @@
 import clsx from 'clsx';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
@@ -78,19 +79,52 @@ export function Transport({ size = 'md' }: { size?: 'lg' | 'md' }) {
     );
 }
 
+const VOLUME_STEP = 0.05;
+
+/** Roda do mouse em cima do volume: cada clique da roda muda 5%. */
+function useVolumeWheel() {
+    const ref = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        const el = ref.current;
+        if (!el) return undefined;
+        let pending = 0;
+        // Direto no elemento: o onWheel do React é passivo e não deixa segurar a rolagem da página.
+        const onWheel = (e: WheelEvent) => {
+            if (e.ctrlKey || !e.deltaY) return;
+            e.preventDefault();
+            let direction = Math.sign(e.deltaY);
+            if (e.deltaMode === WheelEvent.DOM_DELTA_PIXEL && Math.abs(e.deltaY) < 50) {
+                // Touchpad: muitos movimentos pequenos, somados até valer um clique da roda.
+                pending = Math.sign(pending) === direction ? pending + e.deltaY : e.deltaY;
+                if (Math.abs(pending) < 50) return;
+                direction = Math.sign(pending);
+            }
+            pending = 0;
+            const { muted, volume } = usePlayer.getState();
+            const current = muted ? 0 : volume;
+            const value = Math.min(1, Math.max(0, Math.round((current - direction * VOLUME_STEP) * 100) / 100));
+            if (value !== current) setVolume(value);
+        };
+        el.addEventListener('wheel', onWheel, { passive: false });
+        return () => el.removeEventListener('wheel', onWheel);
+    }, []);
+    return ref;
+}
+
 export function Volume() {
     const { t } = useTranslation();
     const volume = usePlayer((s) => s.volume);
     const muted = usePlayer((s) => s.muted);
+    const ref = useVolumeWheel();
     return (
-        <div className={styles.volume}>
+        <div className={styles.volume} ref={ref}>
             <IconButton
                 icon={muted || volume === 0 ? 'volumeMute' : volume < 0.5 ? 'volumeLow' : 'volume'}
                 label={muted ? t('player.unmute') : t('player.mute')}
                 onClick={toggleMute}
                 size={32}
             />
-            <Slider label={t('player.volume')} max={1} onChange={setVolume} onCommit={setVolume} step={0.05} value={muted ? 0 : volume} />
+            <Slider label={t('player.volume')} max={1} onChange={setVolume} onCommit={setVolume} step={VOLUME_STEP} value={muted ? 0 : volume} />
         </div>
     );
 }

@@ -5,21 +5,35 @@ import app.criol.data.Library
 import app.criol.data.Song
 import app.criol.data.UserData
 import app.criol.data.normalizeForSearch
-import kotlin.math.abs
-import kotlin.math.ln
+import app.criol.insights.ListenEntry
+import app.criol.insights.Mood
+import app.criol.insights.MoodScorer
+import app.criol.insights.zoned
+import kotlin.math.max
+import kotlin.math.pow
 import kotlin.random.Random
 
 /**
  * Auto DJ: quando a fila está acabando, escolhe mais músicas ou álbuns.
  *
- * Estratégia "parecidas": sem servidor para pedir músicas similares, calcula uma pontuação
- * local (gênero, artista, época, favoritos/avaliação) e sorteia com peso. Mistura ~20% de
- * músicas aleatórias para variar.
- * Estratégia "aleatória": qualquer música/álbum da biblioteca.
+ * "Parecidas": compara com as últimas músicas que você pôs na fila (as que o próprio Auto DJ
+ * escolheu contam bem menos, para ele não se afastar do que você pediu), usando gênero, artistas
+ * que você ouve juntos, músicas tocadas na mesma sessão e época. Quando faltam parecidas,
+ * completa com o que combina com você neste horário. O mesmo artista não toca duas vezes seguidas
+ * nem mais de 2 vezes a cada 10 músicas.
+ * "Aleatória": qualquer música/álbum da biblioteca.
+ *
+ * A versão desktop/web usa a mesma conta (desktop/src/renderer/player/auto-dj.ts).
+ *
+ * @param queue a fila inteira, na ordem de tocar.
+ * @param autoIds músicas da fila que entraram pelo Auto DJ.
  */
 class AutoDj(
     private val library: Library,
     private val userData: UserData,
+    history: List<ListenEntry>,
+    private val queue: List<Song>,
+    private val autoIds: Set<String> = emptySet(),
     private val random: Random = Random.Default,
     private val now: Long = System.currentTimeMillis(),
 ) {
@@ -31,108 +45,178 @@ class AutoDj(
         val onlySimilar: Boolean = false,
     )
 
-    fun pickSongs(current: Song, queueIds: Set<String>, opt: Options): List<Song> {
+    private val history = history.sortedBy { it.playedAt }
+
+    fun pickSongs(opt: Options): List<Song> {
         val count = opt.count.coerceIn(1, MAX_SONGS)
-        val available = library.songs.filter { it.id != current.id && (opt.allowDuplicates || it.id !in queueIds) }
+        val last = queue.lastOrNull() ?: return emptyList()
+        val queueIds = queue.mapTo(HashSet()) { it.id }
+        val available = library.songs.filter { it.id != last.id && (opt.allowDuplicates || it.id !in queueIds) }
         if (available.isEmpty()) return emptyList()
         if (opt.strategy == STRATEGY_RANDOM) return available.shuffled(random).take(count)
 
-        val selected = LinkedHashMap<String, Song>()
-        val ctx = Context(current)
-        val scored = available.mapNotNull { s -> songScore(ctx, s).takeIf { it >= MIN_SIMILAR }?.let { s to it } }
-
-        // Variedade: no máximo 2 músicas do mesmo álbum por rodada.
+        val tiers = rank(available, similarityScorer(), moodFit())
+        val artists = queue.takeLast(ARTIST_WINDOW - 1).mapTo(ArrayList()) { Similarity.mainArtist(it) }
+        val titles = (if (opt.allowDuplicates) queue.takeLast(ARTIST_WINDOW) else queue).mapTo(HashSet()) { SongRadio.titleKey(it) }
         val perAlbum = HashMap<String, Int>()
-        val spice = if (opt.onlySimilar) 0 else (count * 0.2).toInt()
-        for (s in weightedPick(scored, scored.size)) {
-            if (selected.size >= count - spice) break
-            if ((perAlbum[s.albumId] ?: 0) >= 2) continue
-            perAlbum[s.albumId] = (perAlbum[s.albumId] ?: 0) + 1
-            selected[s.id] = s
-        }
-        if (opt.onlySimilar && selected.isNotEmpty()) return selected.values.toList()
+        val albumCap = max(2, count / 10)
+        val picked = ArrayList<Song>(count)
+        val taken = HashSet<String>()
 
-        // Tempero aleatório + completa com aleatórias se faltou.
-        for (s in available.shuffled(random)) {
-            if (selected.size >= count) break
-            if (s.id !in selected) selected[s.id] = s
+        fun notInARow(s: Song) = Similarity.mainArtist(s).let { Similarity.isPlaceholder(it) || it != artists.lastOrNull() }
+        fun spaced(s: Song): Boolean {
+            val artist = Similarity.mainArtist(s)
+            return notInARow(s) &&
+                (Similarity.isPlaceholder(artist) || artists.takeLast(ARTIST_WINDOW - 1).count { it == artist } < MAX_IN_WINDOW) &&
+                (perAlbum[s.albumId] ?: 0) < albumCap
         }
-        return selected.values.toList()
+        fun find(from: List<List<Song>>, allowed: (Song) -> Boolean): Song? = from.firstNotNullOfOrNull { tier ->
+            tier.firstOrNull { it.id !in taken && SongRadio.titleKey(it) !in titles && allowed(it) }
+        }
+        fun fill(from: List<List<Song>>) {
+            while (picked.size < count) {
+                // Só afrouxa o espaço entre artistas se não houver outra opção.
+                val s = find(from, ::spaced) ?: find(from, ::notInARow) ?: find(from) { true } ?: break
+                picked += s
+                taken += s.id
+                titles += SongRadio.titleKey(s)
+                artists += Similarity.mainArtist(s)
+                perAlbum[s.albumId] = (perAlbum[s.albumId] ?: 0) + 1
+            }
+        }
+        if (opt.onlySimilar) fill(tiers.take(1))
+        if (picked.isEmpty() || !opt.onlySimilar) fill(tiers)
+        return picked
     }
 
-    fun pickAlbums(current: Song, queueAlbumIds: Set<String>, opt: Options): List<Album> {
+    fun pickAlbums(opt: Options): List<Album> {
         val count = opt.count.coerceIn(1, MAX_ALBUMS)
+        val last = queue.lastOrNull() ?: return emptyList()
+        val queueAlbums = queue.mapTo(HashSet()) { it.albumId }
         val available = library.albums.filter {
-            it.id != current.albumId && (opt.allowDuplicates || it.id !in queueAlbumIds)
+            it.id != last.albumId && it.songs.isNotEmpty() && (opt.allowDuplicates || it.id !in queueAlbums)
         }
         if (available.isEmpty()) return emptyList()
         if (opt.strategy == STRATEGY_RANDOM) return available.shuffled(random).take(count)
 
-        val ctx = Context(current)
-        val scored = available.mapNotNull { a -> albumScore(ctx, a).takeIf { it >= MIN_SIMILAR }?.let { a to it } }
-        val selected = LinkedHashMap<String, Album>()
-        val spice = if (opt.onlySimilar || count < 3) 0 else (count * 0.2).toInt()
-        for (a in weightedPick(scored, count - spice)) selected[a.id] = a
-        if (opt.onlySimilar && selected.isNotEmpty()) return selected.values.toList()
-        for (a in available.shuffled(random)) {
-            if (selected.size >= count) break
-            if (a.id !in selected) selected[a.id] = a
+        val similarity = similarityScorer()
+        val fit = moodFit()
+        val tiers = rank(
+            available,
+            { a ->
+                val value = a.songs.sumOf(similarity) / a.songs.size
+                if (value >= MIN_SIMILAR) value + (if (a.id in userData.favoriteAlbums) 1.0 else 0.0) else 0.0
+            },
+            { a -> a.songs.sumOf(fit) / a.songs.size },
+        )
+        val pool = (if (opt.onlySimilar && tiers[0].isNotEmpty()) tiers[0] else tiers.flatten()).toMutableList()
+        fun artistOf(a: Album) = a.artistNames.firstOrNull().orEmpty().normalizeForSearch()
+        val picked = ArrayList<Album>(count)
+        var previous = (last.albumArtists.firstOrNull() ?: last.artist).normalizeForSearch()
+        while (picked.size < count && pool.isNotEmpty()) {
+            val album = pool.removeAt(pool.indexOfFirst { artistOf(it) != previous }.coerceAtLeast(0))
+            picked += album
+            previous = artistOf(album)
         }
-        return selected.values.toList()
+        return picked
     }
 
     // ------------------------------------------------------------------
 
-    private inner class Context(val song: Song) {
-        val genres = Library.splitGenres(song.genre).map { it.normalizeForSearch() }.toSet()
-        val artists = song.artists.map { it.normalizeForSearch() }.toSet()
-        val albumArtists = song.albumArtists.map { it.normalizeForSearch() }.toSet()
-        val year = song.year
+    /** Músicas de referência, com peso: as últimas que você escolheu e, fracas, as do Auto DJ. */
+    internal fun seeds(): List<Pair<Song, Double>> {
+        val (auto, chosen) = queue.partition { it.id in autoIds }
+        return chosen.takeLast(CHOSEN_WEIGHTS.size).reversed().zip(CHOSEN_WEIGHTS) +
+            auto.takeLast(AUTO_WEIGHTS.size).reversed().zip(AUTO_WEIGHTS)
     }
 
-    private fun commonScore(ctx: Context, genres: Collection<String>, artists: Collection<String>, year: Int): Double {
-        var score = 0.0
-        val g = genres.count { it.normalizeForSearch() in ctx.genres }
-        if (g > 0) score += 3.0 + (g - 1)
-        val a = artists.map { it.normalizeForSearch() }
-        if (a.any { it in ctx.artists || it in ctx.albumArtists }) score += 4.0
-        if (ctx.year > 0 && year > 0) {
-            val d = abs(ctx.year - year)
-            score += when {
-                d <= 3 -> 1.5
-                d <= 8 -> 0.75
+    /** Nota de semelhança com as referências (0 = nada a ver). */
+    private fun similarityScorer(): (Song) -> Double {
+        val seeds = seeds()
+        // Puladas não dizem que duas músicas combinam.
+        val heard = history.filter { it.counted }
+        val genresOf = Similarity.genreLookup(library, heard)
+        val strongest = seeds.maxOf { it.second }
+        val strong = seeds.filter { it.second >= strongest / 2 }.map { it.first }
+        val seedArtists = strong.flatMapTo(HashSet()) { Similarity.namesOf(it) }
+        val related = Similarity.relations(library, heard, strong.mapTo(HashSet()) { it.id }, seedArtists)
+        val topArtist = max(TOGETHER_EVIDENCE, related.artists.values.maxOrNull() ?: 0.0)
+        val topSong = max(TOGETHER_EVIDENCE, related.songs.values.maxOrNull() ?: 0.0)
+
+        val seedGenres = seeds.map { (s, w) -> genresOf(s) to w / strongest }.filter { it.first.isNotEmpty() }
+        val totalWeight = seedGenres.sumOf { it.second }
+        val genreCache = HashMap<List<String>, Double>()
+        fun genreScore(genres: List<String>): Double = genreCache.getOrPut(genres) {
+            if (genres.isEmpty() || totalWeight <= 0) return@getOrPut 0.0
+            var best = 0.0
+            var sum = 0.0
+            for ((wanted, w) in seedGenres) {
+                val matches = wanted.map { g -> genres.maxOf { Similarity.genreKinship(g, it) } }
+                val match = 0.7 * matches.max() + 0.3 * matches.average()
+                best = max(best, match * w)
+                sum += match * w
+            }
+            0.5 * best + 0.5 * sum / totalWeight
+        }
+
+        return scorer@{ s ->
+            val genres = genresOf(s)
+            val genre = genreScore(genres)
+            val names = Similarity.namesOf(s)
+            // Gêneros conhecidos e sem parentesco: ter tocado na mesma sessão vale bem menos.
+            val clash = if (genres.isNotEmpty() && totalWeight > 0 && genre <= 0) 0.4 else 1.0
+            val relatedArtist = (names.maxOfOrNull { related.artists[it] ?: 0.0 } ?: 0.0) / topArtist
+            val heardTogether = (related.songs[s.id] ?: 0.0) / topSong
+            var value = 4.0 * genre +
+                (if (names.any { it in seedArtists }) 3.0 else 0.0) +
+                clash * (2.5 * relatedArtist + 4.5 * heardTogether)
+            if (value < MIN_SIMILAR) return@scorer 0.0
+            val gap = strong.minOf { Similarity.yearGap(it, s) }
+            value += when {
+                gap <= 3 -> 1.2
+                gap <= 8 -> 0.6
                 else -> 0.0
             }
+            if (s.id in userData.favoriteSongs) value += 0.6
+            value += (userData.ratings[s.id] ?: 0) * 0.25
+            value * recentFactor(s)
         }
-        return score
     }
 
-    private fun songScore(ctx: Context, s: Song): Double {
-        var score = commonScore(ctx, Library.splitGenres(s.genre), s.artists + s.albumArtists, s.year)
-        if (score <= 0) return 0.0
-        if (s.id in userData.favoriteSongs) score += 1.0
-        score += (userData.ratings[s.id] ?: 0) * 0.3
-        // Evita repetir o que tocou nas últimas 2 horas.
+    /** Evita repetir o que tocou nas últimas 2 horas. */
+    private fun recentFactor(s: Song): Double {
         val last = userData.lastPlayed[s.id]
-        if (last != null && now - last < 2 * 60 * 60 * 1000) score *= 0.25
-        return score
+        return if (last != null && now - last < RECENT_MS) 0.25 else 1.0
     }
 
-    private fun albumScore(ctx: Context, a: Album): Double {
-        var score = commonScore(ctx, a.genres, a.artistNames, a.year)
-        if (score <= 0) return 0.0
-        if (a.id in userData.favoriteAlbums) score += 1.0
-        return score
+    /** Quanto cada música combina com você neste horário (a mesma conta da daylist). */
+    private fun moodFit(): (Song) -> Double {
+        val hours = listOf(zoned(now).hour)
+        val all = Mood.profile(history, null, now)
+        val general = if (all.isEmpty) Mood.fromPlayCounts(library.songs, userData.playCounts) else all
+        val scorer = MoodScorer(Mood.profile(history, hours, now), general, hours)
+        return { s -> scorer.fit(s) * recentFactor(s) }
     }
 
-    /** Sorteio ponderado sem reposição (Efraimidis–Spirakis). */
-    private fun <T> weightedPick(items: List<Pair<T, Double>>, n: Int): List<T> {
-        if (n <= 0 || items.isEmpty()) return emptyList()
-        return items
-            .map { (item, w) -> item to (ln(random.nextDouble().coerceAtLeast(1e-12)) / w) }
-            .sortedByDescending { it.second }
-            .take(n)
-            .map { it.first }
+    /** Ordem de preferência: parecidas, as que combinam com o horário e, por fim, o resto. */
+    private fun <T> rank(items: List<T>, similarity: (T) -> Double, fit: (T) -> Double): List<List<T>> {
+        val similar = ArrayList<Pair<T, Double>>()
+        val mood = ArrayList<Pair<T, Double>>()
+        val rest = ArrayList<Pair<T, Double>>()
+        for (item in items) {
+            val score = similarity(item)
+            if (score > 0) {
+                similar += item to score.pow(2)
+                continue
+            }
+            val f = fit(item)
+            if (f >= MIN_FIT) mood += item to f.pow(4) else rest += item to f
+        }
+        return listOf(
+            Similarity.weightedOrder(similar, random),
+            Similarity.weightedOrder(mood, random),
+            rest.sortedByDescending { it.second }.map { it.first },
+        )
     }
 
     companion object {
@@ -146,6 +230,19 @@ class AutoDj(
 
         /** Máximo de álbuns por vez (álbuns inteiros viram muitas músicas). */
         const val MAX_ALBUMS = 20
-        private const val MIN_SIMILAR = 3.0
+
+        /** Ligação mínima (sem contar época, favoritos e notas) para ser considerada parecida. */
+        private const val MIN_SIMILAR = 1.6
+
+        /** Encaixe mínimo com o horário para completar a fila. */
+        private const val MIN_FIT = 0.5
+        private const val ARTIST_WINDOW = 10
+        private const val MAX_IN_WINDOW = 2
+
+        /** Vezes ouvidas juntas para confiar totalmente na ligação. */
+        private const val TOGETHER_EVIDENCE = 3.0
+        private const val RECENT_MS = 2 * 60 * 60 * 1000L
+        private val CHOSEN_WEIGHTS = listOf(1.0, 0.85, 0.7, 0.55, 0.4)
+        private val AUTO_WEIGHTS = listOf(0.3, 0.2)
     }
 }

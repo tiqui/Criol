@@ -1,3 +1,4 @@
+import type { CloseAction, PlayerCommand, TrayState } from '../shared/desktop';
 import type { LyricsIndexEntry } from '../shared/lyrics/folder-match';
 import type { LocalScanResult, ScanProgress } from '../shared/types';
 
@@ -16,6 +17,14 @@ export interface CriolDesktopApi {
     setTitleBarColors: (color: string, symbolColor: string) => Promise<void>;
     onMaximized: (callback: (maximized: boolean) => void) => () => void;
     openExternal: (url: string) => Promise<void>;
+    /** Diz ao app o que o X da janela faz. */
+    setCloseAction: (action: CloseAction) => void;
+    /** O X foi clicado e a escolha é "perguntar". */
+    onCloseRequest: (callback: () => void) => () => void;
+    answerClose: (action: 'background' | 'quit') => void;
+    updateTray: (state: TrayState) => void;
+    /** Comandos do menu da bandeja. */
+    onPlayerCommand: (callback: (command: PlayerCommand) => void) => () => void;
 }
 
 declare global {

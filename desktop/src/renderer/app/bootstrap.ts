@@ -11,6 +11,8 @@ import { startAccountSync } from '@/account/sync';
 import { resolvePalette } from '@/styles/daylight';
 import { applyTheme } from '@/styles/themes';
 
+import { startDesktop } from './desktop';
+
 /** Liga tudo o que roda fora dos componentes: tema, idioma, player, histórico, biblioteca. */
 export function bootstrap() {
     migrateOldSources();
@@ -37,6 +39,7 @@ export function bootstrap() {
     attachEngine();
     startTracking();
     startQueuePersistence();
+    startDesktop();
     void loadListeningHistory();
 
     // Fonte ativa: carrega a biblioteca e restaura a fila daquela fonte.

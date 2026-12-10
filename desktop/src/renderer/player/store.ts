@@ -458,12 +458,9 @@ async function refillQueue() {
         const s = settings();
         if (!s.autoDjEnabled || remaining >= s.autoDjTiming) return;
         const options = { allowDuplicates: s.autoDjAllowDuplicates, count: s.autoDjCount, mode: s.autoDjMode, strategy: s.autoDjStrategy } as const;
-        if (s.autoDjMode === 'albums') {
-            const albums = pickAlbums(library, user, current.song, new Set(queue.map((i) => i.song.albumId)), options);
-            addToQueue(albums.flatMap((a) => a.songs), true);
-        } else {
-            addToQueue(pickSongs(library, user, current.song, new Set(queue.map((i) => i.song.id)), options), true);
-        }
+        const context = { history: useListening.getState().entries, library, queue, user };
+        if (s.autoDjMode === 'albums') addToQueue(pickAlbums(context, options).flatMap((a) => a.songs), true);
+        else addToQueue(pickSongs(context, options), true);
     } finally {
         refilling = false;
         schedulePreload();

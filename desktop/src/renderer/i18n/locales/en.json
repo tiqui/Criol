@@ -193,6 +193,22 @@
         "songCount_one": "{{formatted}} song",
         "songCount_other": "{{formatted}} songs"
     },
+    "desktop": {
+        "close": {
+            "background": "Keep in background",
+            "quit": "Quit",
+            "remember": "Don't ask again",
+            "rememberHint": "You can change this later in Settings > Playback.",
+            "text": "In the background the music keeps playing, and the Criol icon near the clock opens the window and controls the player.",
+            "title": "Close Criol?"
+        },
+        "tray": {
+            "next": "Next song",
+            "open": "Open Criol",
+            "previous": "Previous song",
+            "quit": "Quit"
+        }
+    },
     "home": {
         "explore": "Explore",
         "favoriteAlbums": "Favorite albums",
@@ -452,6 +468,68 @@
         "perDay": "Minutes per day",
         "readyMessage": "Your {{month}} recap is ready.",
         "readyTitle": "Monthly recap",
+        "share": {
+            "arts": {
+                "cover": "Cover",
+                "equalizer": "Equalizer",
+                "glow": "Lights",
+                "mosaic": "Mosaic",
+                "vinyl": "Vinyl",
+                "waves": "Waves"
+            },
+            "busiestFact": "Busiest day: {{day}}, with {{minutes}}",
+            "colors": "Colors",
+            "content": "What to show",
+            "contents": {
+                "albums": "Top albums",
+                "artist": "Artist of the month",
+                "artists": "Top artists",
+                "custom": "Custom",
+                "full": "Full",
+                "genres": "Top genres",
+                "minutes": "Minutes",
+                "song": "Song of the month",
+                "songs": "Top songs"
+            },
+            "copied": "Image copied",
+            "copy": "Copy",
+            "failed": "Couldn't create the image",
+            "format": "Format",
+            "labels": {
+                "albums": "My albums",
+                "artistOfMonth": "My artist of the month",
+                "artists": "My artists",
+                "genres": "My genres",
+                "minutes": "Minutes listened",
+                "songOfMonth": "My song of the month",
+                "songs": "My songs"
+            },
+            "open": "Create image",
+            "palettes": {
+                "coral": "Coral",
+                "cream": "Cream",
+                "grape": "Grape",
+                "lime": "Lime",
+                "mine": "Profile color",
+                "night": "Night"
+            },
+            "post": "Post (4:5)",
+            "preview": "Image preview",
+            "sections": {
+                "albums": "Albums",
+                "artists": "Artists",
+                "cover": "Cover",
+                "genres": "Genres",
+                "minutes": "Minutes",
+                "numbers": "Other numbers",
+                "songs": "Songs"
+            },
+            "share": "Share",
+            "showName": "Show my name",
+            "story": "Story (9:16)",
+            "style": "Style",
+            "title": "Recap image"
+        },
         "soFar": "So far",
         "title": "Monthly recap",
         "topAlbums": "Albums of the month",
@@ -494,7 +572,7 @@
             "allowDuplicates": "Allow repeats",
             "count": "How many at a time",
             "enabled": "Turn on Auto DJ",
-            "hint": "When the queue is running out, adds songs similar to the current one.",
+            "hint": "When the queue is running out, adds songs similar to the last ones you picked. If there aren't enough, fills in with what suits you at this time of day.",
             "mode": "Add",
             "random": "Random",
             "similar": "Similar",
@@ -553,6 +631,13 @@
             "webFolder": "Browser folder"
         },
         "playback": {
+            "closeAction": "When closing the window",
+            "closeActionHint": "In the background, the music continues and the icon near the clock controls the player.",
+            "closeActions": {
+                "ask": "Ask",
+                "background": "Background",
+                "quit": "Quit"
+            },
             "resumeQueue": "Resume the queue",
             "resumeQueueHint": "When opening, go back to the same song and position.",
             "scrobble": "Record plays on the server",

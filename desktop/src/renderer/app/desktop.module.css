@@ -1,0 +1,38 @@
+.question {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.question p {
+    color: var(--fg-muted);
+}
+
+.question label {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    cursor: pointer;
+}
+
+.question input {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    margin-top: 2px;
+    accent-color: var(--primary);
+}
+
+.question small {
+    display: block;
+    margin-top: 2px;
+    font-size: 12px;
+    color: var(--fg-muted);
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: flex-end;
+}

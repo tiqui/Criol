@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import { Icon } from '@/components/icon';
-import { IconButton, Spinner } from '@/components/ui';
+import { LogoLoader } from '@/components/logo-loader';
+import { IconButton } from '@/components/ui';
 import { syncLibrary, useLibrary } from '@/library/store';
 import { desktopPlatform, isDesktopApp } from '@/lib/hooks';
 import { routes } from '@/lib/nav';
@@ -78,7 +79,7 @@ export function TopBar() {
             <div className={clsx(styles.right, 'no-drag')}>
                 {syncing && (
                     <button className={styles.sync} onClick={() => navigate(routes.settings('sources'))} title={t('library.syncing')} type="button">
-                        <Spinner size={16} />
+                        <LogoLoader size={20} />
                         <span>
                             {t('library.syncing')}
                             {progress?.done ? ` · ${progress.done.toLocaleString()}${progress.total ? `/${progress.total.toLocaleString()}` : ''}` : ''}

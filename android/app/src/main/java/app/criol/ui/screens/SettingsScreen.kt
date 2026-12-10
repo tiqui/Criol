@@ -312,7 +312,7 @@ fun SettingsScreen(onAddFolder: () -> Unit) {
             item {
                 SwitchRow(
                     "Ativar Auto DJ",
-                    "Quando a fila está acabando, adiciona automaticamente mais músicas parecidas com a que está tocando.",
+                    "Quando a fila está acabando, adiciona mais músicas parecidas com as últimas que você escolheu.",
                     settings.autoDjEnabled,
                 ) { Graph.player.setAutoDj(it) }
             }
@@ -347,7 +347,7 @@ fun SettingsScreen(onAddFolder: () -> Unit) {
             item {
                 SwitchRow(
                     "Somente parecidas",
-                    "Não completa com músicas aleatórias quando encontra parecidas.",
+                    "Não completa com músicas que combinam com o horário quando encontra parecidas.",
                     settings.autoDjOnlySimilar,
                 ) { Graph.settings.update { s -> s.copy(autoDjOnlySimilar = it) } }
             }
