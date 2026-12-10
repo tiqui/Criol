@@ -1,6 +1,6 @@
 {
     "name": "criol",
-    "version": "2.1.5",
+    "version": "2.1.6",
     "private": true,
     "license": "MIT",
     "description": "Criol - player de música para pastas locais, Navidrome/Subsonic e Jellyfin",
@@ -16,6 +16,7 @@
         "build": "pnpm run build:electron && pnpm run build:web",
         "build:electron": "electron-vite build",
         "build:web": "vite build --config vite.web.config.ts",
+        "build:server": "vite build --config vite.server.config.ts",
         "preview:web": "vite preview --config vite.web.config.ts",
         "start": "electron-vite preview",
         "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",

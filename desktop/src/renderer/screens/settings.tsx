@@ -52,12 +52,12 @@ function SourcesSection() {
                 {sources.map((s) => (
                     <div className={clsx(styles.source, s.id === activeId && styles.sourceActive)} key={s.id}>
                         <div className={styles.sourceIcon}>
-                            <Icon name={s.type === 'local' ? 'folder' : 'server'} size={20} />
+                            <Icon name={s.serverFolder ? 'disk' : s.type === 'local' ? 'folder' : 'server'} size={20} />
                         </div>
                         <div className={styles.rowText}>
                             <strong className="truncate">{s.name}</strong>
                             <span className="truncate">
-                                {t(`sources.types.${s.type}`)} · {s.path || s.folderName || (s.fallbackUrl && bases[s.id] === s.fallbackUrl ? s.fallbackUrl : s.url)}
+                                {s.serverFolder ? t('sources.types.serverFolder') : <>{t(`sources.types.${s.type}`)} · {s.path || s.folderName || (s.fallbackUrl && bases[s.id] === s.fallbackUrl ? s.fallbackUrl : s.url)}</>}
                                 {s.username ? ` · ${s.username}` : ''}
                             </span>
                             {s.fallbackUrl && (
@@ -74,7 +74,7 @@ function SourcesSection() {
                         </div>
                         <div className={styles.sourceActions}>
                             {s.id === activeId ? (
-                                <Button icon="refresh" loading={syncing} onClick={() => void syncLibrary()} size="sm">
+                                <Button icon="refresh" loading={syncing} onClick={() => void syncLibrary(true)} size="sm">
                                     {s.type === 'local' ? t('settings.sources.rescan') : t('library.sync')}
                                 </Button>
                             ) : (

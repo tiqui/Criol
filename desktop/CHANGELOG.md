@@ -2,6 +2,28 @@
 
 As mudanças de cada versão do Criol para desktop e web.
 
+## [2.1.6] - 2026-12-10
+
+### Adicionado
+
+- Pasta do servidor na versão web (Docker): monte a pasta de músicas em `/music` e o próprio
+  Criol lê os arquivos, sem precisar de Navidrome ou Jellyfin. Tags, gênero, capas (`cover.jpg`
+  ou embutida) e letras (`.lrc`/`.txt` ou embutidas) vêm dos arquivos, com o mesmo código do app
+  desktop.
+- A pasta é lida quando o container liga e conferida de novo a cada 15 minutos
+  (`CRIOL_MUSIC_RESCAN_MINUTES`), só nos arquivos que mudaram; "Escanear de novo" pede uma
+  leitura na hora.
+- "Pasta do servidor" aparece como primeira opção em "Adicionar fonte" quando há uma pasta
+  montada. Favoritos, avaliações, contagens e playlists dela ficam na conta e aparecem em
+  qualquer navegador.
+
+### Mudado
+
+- Com contas ligadas, tocar ou listar as músicas da pasta exige estar logado.
+- O servidor do Docker vai empacotado num arquivo só (`server.mjs`), sem `node_modules` no
+  container.
+- Navidrome, Jellyfin e pasta do navegador continuam como fontes.
+
 ## [2.1.5] - 2026-11-29
 
 ### Adicionado

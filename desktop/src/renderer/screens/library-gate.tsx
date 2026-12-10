@@ -69,7 +69,7 @@ export function LibraryGate({ children }: { children: ReactNode }) {
                 <Empty
                     action={
                         <div className={styles.actions}>
-                            <Button icon="refresh" onClick={() => void syncLibrary()} variant="primary">
+                            <Button icon="refresh" onClick={() => void syncLibrary(true)} variant="primary">
                                 {t('library.syncAgain')}
                             </Button>
                             <Button onClick={() => navigate(routes.settings('sources'))}>{t('sources.manage')}</Button>

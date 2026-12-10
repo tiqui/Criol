@@ -18,6 +18,8 @@ export interface SourceConfig {
     path?: string;
     /** Pasta local na versão web: nome da pasta escolhida (o acesso fica no IndexedDB). */
     folderName?: string;
+    /** Pasta de músicas montada no servidor do Criol (versão web no Docker). É do tipo "local". */
+    serverFolder?: boolean;
     createdAt: number;
 }
 
@@ -65,8 +67,8 @@ export interface MusicSource {
     readonly capabilities: SourceCapabilities;
     /** Biblioteca salva do último escaneamento (pasta local). Servidores usam o cache do app. */
     loadCached?: () => Promise<null | SyncResult>;
-    /** Busca a biblioteca inteira. */
-    sync: (onProgress: (progress: SyncProgress) => void) => Promise<SyncResult>;
+    /** Busca a biblioteca inteira. [force]: pedido de quem clicou em escanear (lê a pasta de novo). */
+    sync: (onProgress: (progress: SyncProgress) => void, options?: { force?: boolean }) => Promise<SyncResult>;
     /** Endereço para tocar a música. */
     streamUrl: (song: Song) => Promise<string>;
     /** Endereço da capa (síncrono; "idb-art:" indica capa guardada no navegador). */

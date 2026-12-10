@@ -9,6 +9,8 @@ services:
             # Contas, perfis, históricos, configurações, filas e servidores de cada usuário.
             # Sem o volume, somem ao recriar o contêiner.
             - ./criol-data:/data
+            # Opcional: a sua pasta de músicas. O Criol lê tags, gêneros, capas e letras dos arquivos.
+            # - /caminho/das/musicas:/music:ro
         environment:
             # Opcional: servidor de música já preenchido ao adicionar uma fonte.
             - CRIOL_SERVER_URL=

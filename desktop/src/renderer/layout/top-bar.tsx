@@ -85,7 +85,7 @@ export function TopBar() {
                         </span>
                     </button>
                 )}
-                {!syncing && <IconButton icon="refresh" label={t('library.sync')} onClick={() => void syncLibrary()} size={32} />}
+                {!syncing && <IconButton icon="refresh" label={t('library.sync')} onClick={() => void syncLibrary(true)} size={32} />}
                 <button aria-label={t('nav.profile')} className={styles.avatar} onClick={() => navigate(routes.profile())} title={t('nav.profile')} type="button">
                     <ProfileAvatar size={32} />
                 </button>

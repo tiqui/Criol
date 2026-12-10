@@ -1,15 +1,31 @@
-// Teste do servidor da versão web (docker/server.mjs): contas, sessões, administração e dados.
-import { type ChildProcess, spawn } from 'node:child_process';
+// Teste do servidor da versão web (docker/server.mjs): contas, sessões, administração, dados e a
+// pasta de músicas.
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-const PORT = 9197;
-const base = `http://127.0.0.1:${PORT}`;
-let app: ChildProcess;
+import { createCriolServer, optionsFromEnv } from './server.mjs';
+
+let base = '';
+let app: Awaited<ReturnType<typeof createCriolServer>>;
 let dataDir: string;
+
+/** MP3 de verdade (curto e mudo) com as tags ID3v2.4 pedidas. */
+function mp3(tags: Record<string, string>) {
+    const syncsafe = (n: number) => Buffer.from([(n >> 21) & 0x7f, (n >> 14) & 0x7f, (n >> 7) & 0x7f, n & 0x7f]);
+    const frames = Object.entries(tags).map(([id, text]) => {
+        const data = Buffer.concat([Buffer.from([3]), Buffer.from(text, 'utf8')]);
+        return Buffer.concat([Buffer.from(id, 'latin1'), syncsafe(data.length), Buffer.from([0, 0]), data]);
+    });
+    const body = Buffer.concat(frames);
+    const header = Buffer.concat([Buffer.from('ID3'), Buffer.from([4, 0, 0]), syncsafe(body.length)]);
+    // Quadros MPEG-1 Layer III de 128 kbps a 44,1 kHz (417 bytes cada), em silêncio.
+    const frame = Buffer.alloc(417);
+    frame.set([0xff, 0xfb, 0x90, 0x64]);
+    return Buffer.concat([header, body, ...Array.from({ length: 40 }, () => frame)]);
+}
 
 /** Um "navegador": guarda o cookie da sessão entre os pedidos. */
 class Browser {
@@ -39,14 +55,29 @@ beforeAll(async () => {
     writeFileSync(join(legacy, 'profile.json'), JSON.stringify({ data: { displayName: 'Do Navidrome' }, updatedAt: 7 }));
     writeFileSync(join(legacy, 'history.jsonl'), `${JSON.stringify({ id: 'old1', playedAt: 1, songId: 's' })}\n`);
 
-    app = spawn(process.execPath, [resolve(__dirname, 'server.mjs')], {
-        env: { ...process.env, CRIOL_DATA_DIR: dataDir, CRIOL_SERVER_TYPE: 'navidrome', CRIOL_SERVER_URL: 'http://navidrome:4533', CRIOL_WEB_DIR: web, PORT: String(PORT) },
-        stdio: ['ignore', 'pipe', 'inherit'],
+    // Pasta de músicas: uma com tags, capa e letra ao lado; outra sem tag nenhuma.
+    const music = mkdtempSync(join(tmpdir(), 'criol-music-'));
+    mkdirSync(join(music, 'Yeat', 'Lyfë'), { recursive: true });
+    writeFileSync(join(music, 'Yeat', 'Lyfë', '01 - Griddlë.mp3'), mp3({ TALB: 'Lyfë', TCON: 'Trap', TDRC: '2024', TIT2: 'Griddlë', TPE1: 'Yeat; Don Toliver', TRCK: '1' }));
+    writeFileSync(join(music, 'Yeat', 'Lyfë', '01 - Griddlë.lrc'), '[00:01.00]Primeira linha');
+    writeFileSync(join(music, 'Yeat', 'Lyfë', 'cover.jpg'), Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]));
+    mkdirSync(join(music, 'Cartola', 'Verde que te quero rosa'), { recursive: true });
+    writeFileSync(join(music, 'Cartola', 'Verde que te quero rosa', '03 - As Rosas Não Falam.mp3'), mp3({}));
+
+    app = await createCriolServer({
+        ...optionsFromEnv({}),
+        dataDir,
+        musicDir: music,
+        rescanMinutes: 0,
+        serverType: 'subsonic',
+        serverUrl: 'http://navidrome:4533',
+        webDir: web,
     });
-    await new Promise((r) => app.stdout!.once('data', r));
+    base = `http://127.0.0.1:${await app.listen(0)}`;
+    await app.scanMusic();
 });
 
-afterAll(() => app?.kill());
+afterAll(() => app?.close());
 
 const admin = new Browser();
 const ana = new Browser();
@@ -55,6 +86,7 @@ describe('contas da versão web', () => {
     it('começa pedindo a conta de administrador e mostra os dados guardados antes', async () => {
         const config = await (await fetch(`${base}/config.js`)).text();
         expect(config).toContain('"accounts": true');
+        expect(config).toContain('"musicFolder": true');
         const { body } = await new Browser().call('/api/auth/state');
         expect(body.setup).toBe(true);
         expect(body.user).toBeNull();
@@ -134,6 +166,39 @@ describe('contas da versão web', () => {
         expect((await admin.call(`/api/users/${anaId}`, 'DELETE')).status).toBe(200);
         expect((await ana.call('/api/auth/state')).body.user).toBeNull();
         expect(readdirSync(join(dataDir, 'deleted')).some((d) => d.startsWith(anaId))).toBe(true);
+    });
+
+    it('a pasta de músicas vira biblioteca, com tags, gênero, capa e letra', async () => {
+        expect((await new Browser().call('/api/music')).status).toBe(401);
+        const { body } = await admin.call('/api/music');
+        expect(body.count).toBe(2);
+        const griddle = body.songs.find((s: { title: string }) => s.title === 'Griddlë');
+        expect(griddle).toMatchObject({ album: 'Lyfë', artists: ['Yeat', 'Don Toliver'], genres: ['Trap'], lyricsPath: 'server', track: 1, year: 2024 });
+        expect(griddle.coverId).toBe(griddle.albumId);
+        expect(griddle.durationMs).toBeGreaterThan(0);
+        // Sem tags: título, faixa, álbum e artista pelo caminho "Artista/Álbum/03 - Título".
+        expect(body.songs.find((s: { title: string }) => s.title === 'As Rosas Não Falam')).toMatchObject({ album: 'Verde que te quero rosa', albumArtist: 'Cartola', track: 3 });
+
+        const whole = await fetch(`${base}/api/music/stream/${griddle.id}`, { headers: { Cookie: admin.cookie } });
+        expect(whole.status).toBe(200);
+        expect(whole.headers.get('content-type')).toBe('audio/mpeg');
+        const size = Number(whole.headers.get('content-length'));
+        expect((await whole.arrayBuffer()).byteLength).toBe(size);
+        const part = await fetch(`${base}/api/music/stream/${griddle.id}`, { headers: { Cookie: admin.cookie, Range: 'bytes=10-19' } });
+        expect(part.status).toBe(206);
+        expect(part.headers.get('content-range')).toBe(`bytes 10-19/${size}`);
+        expect((await part.arrayBuffer()).byteLength).toBe(10);
+
+        const art = await fetch(`${base}/api/music/art/${griddle.coverId}`, { headers: { Cookie: admin.cookie } });
+        expect(art.headers.get('content-type')).toBe('image/jpeg');
+        expect((await admin.call(`/api/music/lyrics/${griddle.id}`)).body.text).toBe('[00:01.00]Primeira linha');
+        expect((await admin.call('/api/music/stream/nao-existe')).status).toBe(404);
+        expect((await admin.call('/api/music/art/..%2f..%2faccounts')).status).toBe(404);
+    });
+
+    it('favoritos e playlists de uma fonte guardada na conta também ficam no servidor', async () => {
+        expect((await admin.call('/api/sync/userdata-abc123', 'PUT', { data: { favoriteSongs: ['x'] }, updatedAt: 3 })).body.data.favoriteSongs).toEqual(['x']);
+        expect((await admin.call('/api/sync/userdata-../../x')).status).toBe(404);
     });
 
     it('sair encerra a sessão', async () => {

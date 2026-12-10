@@ -32,7 +32,7 @@ export function openSourceMenu(at: HTMLElement) {
     openMenu(at, [
         ...sources.map((s) => ({
             checked: s.id === activeId,
-            icon: (s.type === 'local' ? 'folder' : 'server') as IconName,
+            icon: (s.serverFolder ? 'disk' : s.type === 'local' ? 'folder' : 'server') as IconName,
             label: s.name,
             onSelect: () => setActive(s.id),
         })),
@@ -70,7 +70,7 @@ export function Sidebar() {
 
             {active && (
                 <button className={styles.source} onClick={(e) => openSourceMenu(e.currentTarget)} title={active.name} type="button">
-                    <Icon name={active.type === 'local' ? 'folder' : 'server'} size={18} />
+                    <Icon name={active.serverFolder ? 'disk' : active.type === 'local' ? 'folder' : 'server'} size={18} />
                     <span className={styles.label}>{active.name}</span>
                     <Icon className={styles.label} name="chevronDown" size={16} />
                 </button>

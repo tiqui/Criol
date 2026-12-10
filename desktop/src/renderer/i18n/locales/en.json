@@ -606,12 +606,14 @@
         "typeHints": {
             "jellyfin": "Jellyfin server",
             "local": "Files on this computer",
-            "subsonic": "Navidrome, Gonic, Airsonic…"
+            "subsonic": "Navidrome, Gonic, Airsonic…",
+            "serverFolder": "Music mounted in Criol"
         },
         "types": {
             "jellyfin": "Jellyfin",
             "local": "Folder",
-            "subsonic": "Navidrome / Subsonic"
+            "subsonic": "Navidrome / Subsonic",
+            "serverFolder": "Server folder"
         },
         "url": "Server address",
         "urlRequired": "Enter the server address.",
@@ -624,7 +626,10 @@
             "ok": "Responding",
             "testing": "Testing…"
         },
-        "test": "Test"
+        "test": "Test",
+        "serverFolderName": "Server music",
+        "serverFolderHint": "Uses the music folder mounted on the Criol server. Tags, genres, covers and lyrics come from the files themselves, and the folder is checked on its own from time to time. Its favorites and playlists stay in your account.",
+        "useServerFolder": "Use the server folder"
     },
     "welcome": {
         "text": "Choose where your music comes from. You can add more sources later in Settings.",

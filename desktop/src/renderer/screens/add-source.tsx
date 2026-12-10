@@ -16,7 +16,11 @@ import type { SourceType } from '@shared/types';
 
 import styles from './add-source.module.css';
 
-const TYPES: { type: SourceType; icon: IconName }[] = [
+/** "serverFolder": a pasta de músicas montada no servidor do Criol (versão web no Docker). */
+type Choice = 'serverFolder' | SourceType;
+
+const TYPES: { type: Choice; icon: IconName }[] = [
+    { icon: 'disk', type: 'serverFolder' },
     { icon: 'server', type: 'subsonic' },
     { icon: 'server', type: 'jellyfin' },
     { icon: 'folder', type: 'local' },
@@ -28,7 +32,7 @@ export function AddSourceForm({ onDone }: { onDone?: () => void }) {
     const preset = webConfig();
     const locked = Boolean(preset.serverLock && preset.serverUrl);
     const canLocal = isDesktopApp() || supportsFolderAccess();
-    const [type, setType] = useState<SourceType>(preset.serverType === 'jellyfin' ? 'jellyfin' : 'subsonic');
+    const [type, setType] = useState<Choice>(preset.musicFolder && !locked ? 'serverFolder' : preset.serverType === 'jellyfin' ? 'jellyfin' : 'subsonic');
     const [name, setName] = useState(preset.serverName || '');
     const [url, setUrl] = useState(preset.serverUrl || '');
     const [fallback, setFallback] = useState(preset.serverFallbackUrl || '');
@@ -38,6 +42,8 @@ export function AddSourceForm({ onDone }: { onDone?: () => void }) {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<null | string>(null);
     const add = useSources((s) => s.add);
+    const existingServerFolder = useSources((s) => s.sources.find((source) => source.serverFolder));
+    const setActive = useSources((s) => s.setActive);
 
     const pickFolder = async () => {
         setError(null);
@@ -64,7 +70,11 @@ export function AddSourceForm({ onDone }: { onDone?: () => void }) {
         setError(null);
         setBusy(true);
         try {
-            if (type === 'local') {
+            if (type === 'serverFolder') {
+                // Só existe uma pasta do servidor: se já foi adicionada, só passa a usá-la.
+                if (existingServerFolder) setActive(existingServerFolder.id);
+                else add({ name: name.trim() || t('sources.serverFolderName'), serverFolder: true, type: 'local' });
+            } else if (type === 'local') {
                 if (!folder) throw new SourceError(t('sources.folderRequired'));
                 add({ folderName: folder.path ? undefined : folder.label, id: folder.id, name: name.trim() || folder.label, path: folder.path, type: 'local' });
             } else {
@@ -107,7 +117,7 @@ export function AddSourceForm({ onDone }: { onDone?: () => void }) {
         >
             {!locked && (
                 <div className={styles.types} role="radiogroup">
-                    {TYPES.filter((o) => o.type !== 'local' || canLocal).map((o) => (
+                    {TYPES.filter((o) => (o.type === 'serverFolder' ? preset.musicFolder : o.type !== 'local' || canLocal)).map((o) => (
                         <button aria-checked={type === o.type} className={styles.type} key={o.type} onClick={() => setType(o.type)} role="radio" type="button">
                             <Icon name={o.icon} size={22} />
                             <strong>{t(`sources.types.${o.type}`)}</strong>
@@ -117,7 +127,9 @@ export function AddSourceForm({ onDone }: { onDone?: () => void }) {
                 </div>
             )}
 
-            {type === 'local' ? (
+            {type === 'serverFolder' ? (
+                <p className={styles.hint}>{t('sources.serverFolderHint')}</p>
+            ) : type === 'local' ? (
                 <div className={styles.folder}>
                     <Button icon="folderOpen" onClick={() => void pickFolder()}>
                         {folder ? t('sources.changeFolder') : t('sources.pickFolder')}
@@ -147,9 +159,9 @@ export function AddSourceForm({ onDone }: { onDone?: () => void }) {
             )}
 
             <Button loading={busy} size="lg" type="submit" variant="primary">
-                {type === 'local' ? t('sources.addFolder') : t('sources.connect')}
+                {type === 'serverFolder' ? t('sources.useServerFolder') : type === 'local' ? t('sources.addFolder') : t('sources.connect')}
             </Button>
-            {type !== 'local' && <p className={styles.note}>{t('sources.passwordNote')}</p>}
+            {type !== 'local' && type !== 'serverFolder' && <p className={styles.note}>{t('sources.passwordNote')}</p>}
         </form>
     );
 }

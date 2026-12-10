@@ -6,6 +6,7 @@ import { randomId } from '@/lib/md5';
 import { createJellyfinSource } from './jellyfin';
 import { createDesktopLocalSource } from './local-desktop';
 import { createWebLocalSource } from './local-web';
+import { createServerFolderSource } from './server-folder';
 import { createSubsonicSource } from './subsonic';
 import type { MusicSource, SourceConfig } from './types';
 
@@ -50,9 +51,11 @@ export const getSource = (config: SourceConfig): MusicSource => {
             ? createSubsonicSource(config)
             : config.type === 'jellyfin'
               ? createJellyfinSource(config)
-              : window.criolDesktop
-                ? createDesktopLocalSource(config)
-                : createWebLocalSource(config);
+              : config.serverFolder
+                ? createServerFolderSource(config)
+                : window.criolDesktop
+                  ? createDesktopLocalSource(config)
+                  : createWebLocalSource(config);
     instances.set(config.id, { config, source });
     return source;
 };
@@ -113,6 +116,8 @@ export interface WebConfig {
     serverType?: string;
     serverName?: string;
     serverLock?: boolean;
+    /** O servidor do Criol tem uma pasta de músicas montada (CRIOL_MUSIC_DIR). */
+    musicFolder?: boolean;
 }
 
 export const webConfig = (): WebConfig => {
@@ -120,6 +125,7 @@ export const webConfig = (): WebConfig => {
     const text = (key: string) => (typeof raw[key] === 'string' && (raw[key] as string).trim() ? (raw[key] as string).trim() : undefined);
     return {
         serverFallbackUrl: text('serverFallbackUrl'),
+        musicFolder: raw.musicFolder === true,
         serverLock: raw.serverLock === true || raw.serverLock === 'true',
         serverName: text('serverName'),
         serverType: text('serverType'),

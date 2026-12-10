@@ -103,10 +103,36 @@ const persistUser = () => {
     }, 400);
 };
 
+const userEditListeners = new Set<(sourceId: string, user: UserData) => void>();
+
+/** Avisa quando a pessoa muda favoritos, avaliações, contagens ou playlists (não quando só carrega). */
+export const onUserEdited = (listener: (sourceId: string, user: UserData) => void) => {
+    userEditListeners.add(listener);
+    return () => userEditListeners.delete(listener);
+};
+
 const updateUser = (fn: (user: UserData) => UserData) => {
     setUser(fn(useLibrary.getState().user));
     persistUser();
+    const { sourceId, user } = useLibrary.getState();
+    if (sourceId) userEditListeners.forEach((listener) => listener(sourceId, user));
 };
+
+/** Dados da pessoa numa fonte, vindos da conta (versão web): grava e, se for a fonte aberta, mostra. */
+export async function replaceUserData(sourceId: string, user: UserData) {
+    const full = { ...EMPTY_USER_DATA, ...user };
+    await idbSet(sourceId, full, userStore()).catch(() => undefined);
+    if (useLibrary.getState().sourceId !== sourceId) return;
+    setUser(full);
+    if (activeConfig?.type === 'local') useLibrary.setState({ playlists: full.playlists || [] });
+}
+
+/** Dados da pessoa numa fonte (a aberta, ou os guardados neste navegador). */
+export async function userDataFor(sourceId: string): Promise<UserData> {
+    const state = useLibrary.getState();
+    if (state.sourceId === sourceId && state.loaded) return state.user;
+    return { ...EMPTY_USER_DATA, ...((await idbGet<UserData>(sourceId, userStore()).catch(() => undefined)) || {}) };
+}
 
 let activeConfig: null | SourceConfig = null;
 let loadToken = 0;
@@ -146,8 +172,8 @@ export async function activateSource(config: null | SourceConfig) {
     if (stale) void syncLibrary();
 }
 
-/** Busca a biblioteca de novo (servidor) ou reescaneia a pasta. */
-export async function syncLibrary() {
+/** Busca a biblioteca de novo (servidor) ou reescaneia a pasta. [force]: pedido de quem clicou. */
+export async function syncLibrary(force = false) {
     const config = activeConfig;
     if (!config || useLibrary.getState().syncing) return;
     const token = loadToken;
@@ -156,9 +182,12 @@ export async function syncLibrary() {
     try {
         // Servidor com dois endereços: escolhe o que está respondendo antes de baixar tudo.
         if (config.type !== 'local') await ensureBase(config);
-        const result: SyncResult = await source.sync((progress) => {
-            if (token === loadToken) useLibrary.setState({ progress });
-        });
+        const result: SyncResult = await source.sync(
+            (progress) => {
+                if (token === loadToken) useLibrary.setState({ progress });
+            },
+            { force },
+        );
         if (token !== loadToken) return;
         const syncedAt = Date.now();
         if (config.type !== 'local') {

@@ -611,12 +611,14 @@
         "typeHints": {
             "jellyfin": "Servidor Jellyfin",
             "local": "Arquivos do computador",
-            "subsonic": "Navidrome, Gonic, Airsonic…"
+            "subsonic": "Navidrome, Gonic, Airsonic…",
+            "serverFolder": "Músicas montadas no Criol"
         },
         "types": {
             "jellyfin": "Jellyfin",
             "local": "Pasta",
-            "subsonic": "Navidrome / Subsonic"
+            "subsonic": "Navidrome / Subsonic",
+            "serverFolder": "Pasta do servidor"
         },
         "url": "Endereço do servidor",
         "urlRequired": "Informe o endereço do servidor.",
@@ -629,7 +631,10 @@
             "ok": "Respondendo",
             "testing": "Testando…"
         },
-        "test": "Testar"
+        "test": "Testar",
+        "serverFolderName": "Músicas do servidor",
+        "serverFolderHint": "Usa a pasta de músicas montada no servidor do Criol. Tags, gêneros, capas e letras vêm dos próprios arquivos, e a pasta é conferida sozinha de tempos em tempos. Favoritos e playlists dela ficam na sua conta.",
+        "useServerFolder": "Usar a pasta do servidor"
     },
     "welcome": {
         "text": "Escolha de onde vêm as suas músicas. Dá para adicionar mais fontes depois em Configurações.",

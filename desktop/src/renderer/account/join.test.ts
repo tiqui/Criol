@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { SourceConfig } from '@/sources/types';
 
-import { joinProfiles, joinSources } from './join';
+import { joinProfiles, joinSources, joinUserData } from './join';
 
 const source = (id: string, url: string, username = 'tiqui'): SourceConfig => ({ createdAt: 1, id, name: url, type: 'subsonic', url, username });
 
@@ -37,5 +37,19 @@ describe('juntar os dados do navegador à conta', () => {
         const joined = joinSources(server, local);
         expect(joined.sources.map((s) => s.id)).toEqual(['a', 'c']);
         expect(joined.activeId).toBe('a');
+    });
+
+    it('favoritos e playlists da pasta do servidor: os dos dois lados ficam', () => {
+        const playlist = (id: string, name: string) => ({ created: 1, id, name, songIds: [], updated: 1 });
+        const joined = joinUserData(
+            { favoriteAlbums: [], favoriteArtists: [], favoriteSongs: ['a'], lastPlayed: { a: 5 }, playCounts: { a: 2, b: 1 }, playlists: [playlist('p1', 'Conta')], ratings: { a: 5 } },
+            { favoriteAlbums: ['x'], favoriteArtists: [], favoriteSongs: ['b', 'a'], lastPlayed: { a: 9 }, playCounts: { a: 1, b: 4 }, playlists: [playlist('p1', 'Velha'), playlist('p2', 'Daqui')], ratings: { a: 2, b: 3 } },
+        );
+        expect(joined.favoriteSongs).toEqual(['a', 'b']);
+        expect(joined.favoriteAlbums).toEqual(['x']);
+        expect(joined.playCounts).toEqual({ a: 2, b: 4 });
+        expect(joined.lastPlayed).toEqual({ a: 9 });
+        expect(joined.ratings).toEqual({ a: 5, b: 3 });
+        expect(joined.playlists.map((p) => p.name)).toEqual(['Conta', 'Daqui']);
     });
 });

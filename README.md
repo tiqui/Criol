@@ -74,6 +74,7 @@ services:
             - 9180:9180
         volumes:
             - ./criol-data:/data # contas e dados de cada usuário
+            - /caminho/das/musicas:/music:ro # opcional: a sua pasta de músicas
         environment:
             - CRIOL_SERVER_URL=https://navidrome.exemplo.com # opcional
             - CRIOL_SERVER_FALLBACK_URL=http://100.64.0.1:4533 # opcional: outro endereço do mesmo servidor
@@ -81,6 +82,11 @@ services:
             - CRIOL_SERVER_NAME=Minha música # opcional
             - CRIOL_SERVER_LOCK=false # true: só deixa usar esse servidor
 ```
+
+Com a pasta de músicas montada em `/music`, o próprio Criol vira o servidor de música, sem precisar
+de Navidrome ou Jellyfin: ele lê tags, gêneros, capas e letras dos arquivos (o mesmo código do app
+desktop) e confere a pasta sozinho a cada 15 minutos (`CRIOL_MUSIC_RESCAN_MINUTES`). No app, ela
+aparece como **Pasta do servidor** ao adicionar uma fonte.
 
 Abra `http://localhost:9180`. No primeiro acesso, o Criol pede para criar a conta de
 administrador; depois ele cria as contas das outras pessoas em **Configurações → Conta**, como no

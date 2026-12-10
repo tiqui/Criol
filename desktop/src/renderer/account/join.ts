@@ -1,5 +1,6 @@
 /** Como juntar os dados que um navegador tinha antes das contas aos dados da conta. */
 import type { MonthlyRecap, useProfile } from '@/insights/profile-store';
+import type { UserData } from '@/library/store';
 import type { SourceConfig } from '@/sources/types';
 
 export const PROFILE_KEYS = ['accent', 'avatar', 'bio', 'createdAt', 'displayName', 'pinnedBadge', 'recaps', 'seenRecaps'] as const;
@@ -28,6 +29,32 @@ export function joinProfiles(server: ProfileData, local: ProfileData): ProfileDa
         pinnedBadge: server.pinnedBadge || local.pinnedBadge,
         recaps,
         seenRecaps: [...new Set([...(server.seenRecaps || []), ...(local.seenRecaps || [])])],
+    };
+}
+
+/**
+ * Favoritos, avaliações, contagens e playlists da conta mais os deste navegador: favoritos e
+ * playlists dos dois lados ficam, a avaliação da conta vale, e a contagem fica a maior.
+ */
+export function joinUserData(server: UserData, local: UserData): UserData {
+    const union = (a: string[] = [], b: string[] = []) => [...new Set([...a, ...b])];
+    const max = (a: Record<string, number> = {}, b: Record<string, number> = {}) => {
+        const out = { ...a };
+        for (const [k, v] of Object.entries(b)) out[k] = Math.max(out[k] || 0, v);
+        return out;
+    };
+    const playlists = [...(server.playlists || [])];
+    for (const p of local.playlists || []) if (!playlists.some((q) => q.id === p.id)) playlists.push(p);
+    return {
+        ...local,
+        ...server,
+        favoriteAlbums: union(server.favoriteAlbums, local.favoriteAlbums),
+        favoriteArtists: union(server.favoriteArtists, local.favoriteArtists),
+        favoriteSongs: union(server.favoriteSongs, local.favoriteSongs),
+        lastPlayed: max(server.lastPlayed, local.lastPlayed),
+        playCounts: max(server.playCounts, local.playCounts),
+        playlists,
+        ratings: { ...(local.ratings || {}), ...(server.ratings || {}) },
     };
 }
 

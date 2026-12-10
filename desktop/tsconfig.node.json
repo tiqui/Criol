@@ -3,8 +3,13 @@
         "target": "ES2023",
         "module": "ESNext",
         "moduleResolution": "Bundler",
-        "lib": ["ES2023"],
-        "types": ["node", "electron-vite/node"],
+        "lib": [
+            "ES2023"
+        ],
+        "types": [
+            "node",
+            "electron-vite/node"
+        ],
         "strict": true,
         "noUnusedLocals": true,
         "noUnusedParameters": true,
@@ -15,7 +20,20 @@
         "composite": true,
         "noEmit": true,
         "baseUrl": ".",
-        "paths": { "@shared/*": ["src/shared/*"] }
+        "paths": {
+            "@shared/*": [
+                "src/shared/*"
+            ]
+        }
     },
-    "include": ["electron.vite.config.ts", "vite.web.config.ts", "vitest.config.ts", "src/main/**/*", "src/preload/**/*", "src/shared/**/*"]
+    "include": [
+        "electron.vite.config.ts",
+        "vite.web.config.ts",
+        "vitest.config.ts",
+        "src/main/**/*",
+        "src/preload/**/*",
+        "src/shared/**/*",
+        "vite.server.config.ts",
+        "src/node/**/*"
+    ]
 }
