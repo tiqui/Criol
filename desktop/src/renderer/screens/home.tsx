@@ -1,7 +1,9 @@
-import { useMemo, useState } from 'react';
+import clsx from 'clsx';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
+import { useUpdateNotice } from '@/app/updates';
 import { openAlbumMenu, openArtistMenu } from '@/components/actions';
 import { Card, Carousel } from '@/components/cards';
 import { Cover } from '@/components/cover';
@@ -85,7 +87,7 @@ function HomeContent() {
     return (
         <Page className={styles.home}>
             <div className={styles.greeting} data-daypart={daypart}>
-                <h1>{name ? t('home.greetingName', { greeting, name }) : greeting}</h1>
+                <Greeting greeting={greeting} name={name} />
             </div>
 
             {shortcuts.length > 0 && (
@@ -206,6 +208,36 @@ function HomeContent() {
                 </Carousel>
             )}
         </Page>
+    );
+}
+
+const GREETING_SWAP_MS = 6000;
+
+/** Saudação; com versão nova, alterna com "Boa tarde, atualização do app disponível!". */
+function Greeting({ greeting, name }: { greeting: string; name: string }) {
+    const { t } = useTranslation();
+    const update = useUpdateNotice();
+    const [showUpdate, setShowUpdate] = useState(false);
+    useEffect(() => {
+        if (!update) {
+            setShowUpdate(false);
+            return;
+        }
+        setShowUpdate(true);
+        const timer = setInterval(() => setShowUpdate((v) => !v), GREETING_SWAP_MS);
+        return () => clearInterval(timer);
+    }, [update]);
+    const hello = name ? t('home.greetingName', { greeting, name }) : greeting;
+    if (!update) return <h1>{hello}</h1>;
+    return (
+        <h1 className={styles.greetingSwap}>
+            <span aria-hidden={showUpdate} className={clsx(styles.greetingLine, !showUpdate && styles.greetingOn)}>
+                {hello}
+            </span>
+            <Link aria-hidden={!showUpdate} className={clsx(styles.greetingLine, styles.greetingUpdate, showUpdate && styles.greetingOn)} tabIndex={showUpdate ? 0 : -1} to={routes.settings('about')}>
+                {t('home.updateAvailable', { greeting })}
+            </Link>
+        </h1>
     );
 }
 

@@ -24,6 +24,8 @@ export interface UserData {
     lastPlayed: Record<string, number>;
     /** Playlists guardadas no app (fonte local). */
     playlists: Playlist[];
+    /** Imagem escolhida para cada playlist (id → data URL), de qualquer fonte. */
+    playlistImages?: Record<string, string>;
 }
 
 const EMPTY_USER_DATA: UserData = {
@@ -347,6 +349,19 @@ export const addToPlaylist = (id: string, songIds: string[]) => {
     return updatePlaylist(id, { songIds: [...playlist.songIds, ...songIds] });
 };
 
+/** Troca (ou tira, com null) a imagem de uma playlist. Fica nos dados da pessoa nesta fonte. */
+export function setPlaylistImage(id: string, image: null | string) {
+    updateUser((user) => {
+        const images = { ...(user.playlistImages || {}) };
+        if (image) images[id] = image;
+        else delete images[id];
+        return { ...user, playlistImages: images };
+    });
+}
+
+/** Imagem escolhida para a playlist, se houver. */
+export const usePlaylistImage = (id: string | undefined) => useLibrary((s) => (id ? s.user.playlistImages?.[id] : undefined) || null);
+
 export async function deletePlaylist(id: string) {
     const playlist = useLibrary.getState().playlists.find((p) => p.id === id);
     if (!playlist) return;
@@ -355,6 +370,7 @@ export async function deletePlaylist(id: string) {
         if (!(await serverCall(() => source.deletePlaylist!(playlist)))) return;
     }
     savePlaylists(useLibrary.getState().playlists.filter((p) => p.id !== id));
+    if (useLibrary.getState().user.playlistImages?.[id]) setPlaylistImage(id, null);
 }
 
 export const libraryState = () => useLibrary.getState();

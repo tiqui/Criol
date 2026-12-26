@@ -11,7 +11,7 @@ export const ADOPT_KEY = 'criol_account_adopt';
 /** Chaves que não são de ninguém (migrações já feitas). */
 const KEEP = new Set([OWNER_KEY, ADOPT_KEY, 'criol_legacy_migrated', 'criol_sources_migrated']);
 /** Bancos com dados da pessoa (as pastas locais escolhidas ficam: são do navegador). */
-const DATABASES = ['criol-listening', 'criol-mixes', 'criol-library', 'criol-userdata', 'criol-lyrics'];
+const DATABASES = ['criol-listening', 'criol-mixes', 'criol-library', 'criol-userdata', 'criol-lyrics', 'criol-profile-images'];
 
 const read = (key: string) => {
     try {

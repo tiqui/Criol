@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 import type { IconType } from 'react-icons';
 import {
     LuArrowDownUp, LuArrowLeft, LuAudioLines, LuCalendar, LuChartColumn, LuCheck, LuChevronDown, LuChevronLeft,
-    LuChevronRight, LuChevronUp, LuCircleAlert, LuCirclePlay, LuClock, LuCompass, LuDisc3, LuDownload, LuEllipsis,
+    LuChevronRight, LuChevronUp, LuCircleAlert, LuCirclePlay, LuClock, LuCompass, LuCopy, LuDisc3, LuDownload, LuEllipsis,
     LuFlame, LuFolder, LuFolderOpen, LuGauge, LuGlobe, LuGripVertical, LuHardDrive, LuHeart, LuHistory, LuHouse,
     LuImage, LuInfinity, LuInfo, LuLayoutGrid, LuLibrary, LuList, LuListEnd, LuListMusic, LuListPlus, LuListX,
     LuLoaderCircle, LuLock, LuLogOut, LuMaximize2, LuMenu, LuMicVocal, LuMinimize2, LuMinus, LuMoon, LuMoonStar, LuMusic, LuPalette,
@@ -30,6 +30,7 @@ const ICONS = {
     clear: LuListX,
     clock: LuClock,
     close: LuX,
+    copy: LuCopy,
     compass: LuCompass,
     download: LuDownload,
     drag: LuGripVertical,

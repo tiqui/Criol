@@ -24,8 +24,10 @@ export interface BackupProfile {
     displayName: string;
     bio: string;
     accent: null | string;
-    /** Data URL JPEG. */
+    /** Data URL (JPEG ou GIF). */
     avatar: null | string;
+    /** Data URL (JPEG ou GIF). */
+    banner: null | string;
     createdAt: null | number;
     pinnedBadge: null | string;
 }
@@ -41,6 +43,7 @@ export interface ParsedBackup {
 export interface LocalProfile {
     accent: string;
     avatar: null | string;
+    banner: null | string;
     bio: string;
     createdAt: number;
     displayName: string;
@@ -62,6 +65,7 @@ export function encodeBackup(profile: LocalProfile, history: ListenEntry[], now 
         profile: {
             accent: profile.accent,
             avatar: profile.avatar,
+            banner: profile.banner,
             bio: profile.bio,
             createdAt: profile.createdAt,
             displayName: profile.displayName,
@@ -153,6 +157,7 @@ export function parseBackup(raw: string, fallbackSourceId: string): ParsedBackup
             ? {
                   accent: accent && /^#[0-9a-f]{6}$/i.test(accent) ? accent.toLowerCase() : null,
                   avatar: str(p, 'avatar')?.startsWith('data:image/') ? str(p, 'avatar') : null,
+                  banner: str(p, 'banner')?.startsWith('data:image/') ? str(p, 'banner') : null,
                   bio: str(p, 'bio') || '',
                   createdAt: num(p, 'createdAt'),
                   displayName: str(p, 'displayName') || '',
@@ -239,7 +244,7 @@ export function mergeHistory(existing: ListenEntry[], incoming: ListenEntry[]): 
     return { fresh: [...freshIds].map((id) => current.get(id)!), updated: [...updatedIds].map((id) => current.get(id)!) };
 }
 
-export type ProfileField = 'accent' | 'avatar' | 'bio' | 'name' | 'pinned';
+export type ProfileField = 'accent' | 'avatar' | 'banner' | 'bio' | 'name' | 'pinned';
 
 /**
  * Junta o perfil do arquivo ao daqui: o que já está preenchido fica; só entra o que estiver vazio.
@@ -263,6 +268,10 @@ export function mergeProfile(local: LocalProfile, incoming: BackupProfile | null
         if (!local.avatar && incoming.avatar) {
             patch.avatar = incoming.avatar;
             filled.push('avatar');
+        }
+        if (!local.banner && incoming.banner) {
+            patch.banner = incoming.banner;
+            filled.push('banner');
         }
         if (blank && incoming.accent && incoming.accent !== local.accent) {
             patch.accent = incoming.accent;
@@ -315,6 +324,7 @@ const localProfile = (): LocalProfile => {
     return {
         accent: s.accent || PROFILE_ACCENTS[0],
         avatar: s.avatar,
+        banner: s.banner,
         bio: s.bio,
         createdAt: s.createdAt,
         displayName: s.displayName,

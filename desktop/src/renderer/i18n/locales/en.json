@@ -223,7 +223,8 @@
         "recentlyPlayed": "Recently played",
         "releases": "Releases",
         "shuffleExplore": "Shuffle again",
-        "yourArtists": "Your artists"
+        "yourArtists": "Your artists",
+        "updateAvailable": "{{greeting}}, an app update is available!"
     },
     "library": {
         "album": "Album",
@@ -382,7 +383,8 @@
         "sleepUntil": "Stops at {{time}}",
         "speed": "Speed ({{speed}}×)",
         "unmute": "Unmute",
-        "volume": "Volume"
+        "volume": "Volume",
+        "equalizerUnavailable": "This server doesn't share its audio with the equalizer: music plays without it."
     },
     "playlist": {
         "added_one": "Added to {{name}}",
@@ -398,7 +400,9 @@
         "name": "Name",
         "new": "New playlist",
         "removeSong": "Remove from playlist",
-        "rename": "Rename"
+        "rename": "Rename",
+        "chooseImage": "Choose image",
+        "removeImage": "Remove image"
     },
     "profile": {
         "achievements": "Achievements",
@@ -439,7 +443,12 @@
             "loyalty": "Loyalty",
             "novelty": "Novelty",
             "variety": "Variety"
-        }
+        },
+        "addBanner": "Add banner",
+        "changeBanner": "Change banner",
+        "removeBanner": "Remove banner",
+        "gifHint": "Photo and banner accept animated GIFs (up to {{avatar}} MB for the photo and {{banner}} MB for the banner).",
+        "gifTooBig": "GIF too large: the limit is {{size}} MB"
     },
     "queue": {
         "andMore_one": "and {{count}} more song",
@@ -550,7 +559,26 @@
         "about": {
             "desktop": "Desktop app",
             "text": "Music player for computer folders, Navidrome/Subsonic and Jellyfin. Your history, profile and mixes stay on this device only.",
-            "web": "Web version"
+            "web": "Web version",
+            "updateTitle": "Criol {{version}} is available",
+            "publishedAt": "Released on {{date}}",
+            "update": "Update",
+            "downloading": "Downloading… {{pct}}%",
+            "updateHintWindows": "Downloads the installer and closes Criol so it can run. Your data stays.",
+            "updateHintMac": "Downloads and opens the installer: drag Criol to Applications, like the first time.",
+            "updateHintPage": "Opens the release page so you can download the package for your system.",
+            "updateHintWeb": "On the server, pull the new image and restart the container:",
+            "copy": "Copy",
+            "copied": "Copied",
+            "installerOpened": "Installer opened",
+            "updateFailed": "Could not download the update",
+            "whatsNew": "What's new",
+            "check": "Check for updates",
+            "checkFailed": "Could not reach GitHub right now.",
+            "upToDate": "You're on the latest version.",
+            "updates": "Updates",
+            "notices": "Tell me when a new version is out",
+            "noticesHint": "Checks every few hours and shows it in the home greeting and with a dot here in About. When off, it only checks when you ask."
         },
         "appearance": {
             "accent": "Accent color",
@@ -558,7 +586,7 @@
             "coverColorsHint": "Albums, artists and playlists take the tone of their cover.",
             "custom": "Pick a color",
             "followDay": "Follow the day",
-            "followDayHint": "Light in the morning, gradually darker through the afternoon, dark at night. The theme picked above is one of the ends.",
+            "followDayHint": "Light from 6 am to 6 pm, dark at night. The theme picked above is used for its own half (a dark theme is the night one).",
             "language": "Language",
             "playerBlur": "Blurred cover in the player",
             "playerBlurHint": "Full-screen player background with the song cover.",
@@ -593,6 +621,7 @@
             "fields": {
                 "accent": "color",
                 "avatar": "photo",
+                "banner": "banner",
                 "bio": "bio",
                 "name": "name",
                 "pinned": "pinned achievement"
@@ -653,7 +682,8 @@
             "history": "Profile and history",
             "lyrics": "Lyrics",
             "playback": "Playback",
-            "sources": "Sources"
+            "sources": "Sources",
+            "sound": "Sound"
         },
         "sources": {
             "remove": "Remove source",
@@ -668,6 +698,59 @@
             "addresses": "Server addresses",
             "hasFallback": "Fallback: {{url}}",
             "usingFallback": "Using the fallback address (the main one didn't respond)"
+        },
+        "sound": {
+            "replayGain": "Even volume across songs",
+            "replayGainMode": "Even volume (ReplayGain)",
+            "replayGainHint": "Uses the gain stored in the tags (or computed by Navidrome/Jellyfin) so songs play at the same loudness. \"Album\" keeps the difference between tracks of the same record.",
+            "replayGainModes": {
+                "off": "Off",
+                "track": "Per song",
+                "album": "Per album"
+            },
+            "preamp": "Adjustment",
+            "preampHint": "Added to the gain of every song.",
+            "fallback": "Songs without gain",
+            "fallbackHint": "Volume for songs without the tag. They tend to be louder: lowering it a little evens things out.",
+            "clip": "Avoid distortion",
+            "clipHint": "The gain never goes past the song's peak.",
+            "crossfade": "Crossfade",
+            "crossfadeEnabled": "Crossfade between tracks",
+            "crossfadeHint": "The next song starts while the current one fades out.",
+            "crossfadeSeconds": "Length",
+            "seconds_one": "{{count}} s",
+            "seconds_other": "{{count}} s",
+            "curve": "Curve",
+            "curveHint": "\"Smooth\" keeps the volume steady in the middle of the fade; \"Linear\" lowers one while raising the other in a straight line.",
+            "curves": {
+                "equalPower": "Smooth",
+                "linear": "Linear"
+            },
+            "skipAlbums": "Keep album tracks seamless",
+            "skipAlbumsHint": "Consecutive tracks from the same record play without a crossfade (good for live records and albums whose songs run into each other).",
+            "eq": "Equalizer",
+            "eqEnabled": "Use equalizer",
+            "eqHint": "Ten bands, from bass (left) to treble.",
+            "eqUnavailable": "Unavailable with this server: it doesn't share its audio with the equalizer (CORS).",
+            "eqPreset": "Preset",
+            "eqPreamp": "Preamp",
+            "eqPreampShort": "Pre",
+            "eqTip": "Double-click a band to reset it to 0 dB. If you boost the bass a lot, lower the preamp so the sound doesn't distort.",
+            "presets": {
+                "flat": "Flat",
+                "bass": "Bass boost",
+                "treble": "Treble boost",
+                "vocal": "Vocal",
+                "rock": "Rock",
+                "pop": "Pop",
+                "jazz": "Jazz",
+                "electronic": "Electronic",
+                "hiphop": "Hip-hop",
+                "classical": "Classical",
+                "acoustic": "Acoustic",
+                "loudness": "Low volume",
+                "custom": "Custom"
+            }
         }
     },
     "sources": {

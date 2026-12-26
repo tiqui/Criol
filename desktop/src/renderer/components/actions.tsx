@@ -2,7 +2,7 @@ import type { Song } from '@shared/types';
 
 import i18n from '@/i18n';
 import type { Album, Artist } from '@/library/library';
-import { addToPlaylist, createPlaylist, deletePlaylist, isFavorite, libraryState, setFavorite, setRating, updatePlaylist, useIsFavorite, useLibrary } from '@/library/store';
+import { addToPlaylist, createPlaylist, deletePlaylist, isFavorite, libraryState, setFavorite, setPlaylistImage, setRating, updatePlaylist, useIsFavorite, useLibrary } from '@/library/store';
 import { navigate, routes } from '@/lib/nav';
 import { addToQueue, playNext, playSongs, setFullscreen, startRadio, usePlayer } from '@/player/store';
 import type { Playlist } from '@/sources/types';
@@ -12,6 +12,7 @@ import { Cover } from './cover';
 import type { MenuItem } from './menu';
 import { openMenu } from './menu';
 import { confirm, prompt } from './modal';
+import { pickPlaylistImage } from './playlist-cover';
 import { toast } from './toast';
 import { Stars } from './ui';
 
@@ -180,6 +181,10 @@ export function openPlaylistMenu(at: { x: number; y: number } | HTMLElement, pla
                 if (name && name !== playlist.name) await updatePlaylist(playlist.id, { name });
             },
         });
+        items.push({ icon: 'image', label: t('playlist.chooseImage'), onSelect: () => pickPlaylistImage(playlist.id) });
+        if (libraryState().user.playlistImages?.[playlist.id]) {
+            items.push({ icon: 'close', label: t('playlist.removeImage'), onSelect: () => setPlaylistImage(playlist.id, null) });
+        }
         items.push({
             danger: true,
             icon: 'trash',

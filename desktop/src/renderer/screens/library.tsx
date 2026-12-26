@@ -289,6 +289,7 @@ function PlaylistsTab() {
     const { t } = useTranslation();
     const navigate = useNavigate();
     const playlists = useLibrary((s) => s.playlists);
+    const images = useLibrary((s) => s.user.playlistImages);
     const library = useLibrary((s) => s.library);
     const sorted = useMemo(() => [...playlists].sort((a, b) => compareText(a.name, b.name)), [playlists]);
     const newPlaylist = async () => {
@@ -316,6 +317,7 @@ function PlaylistsTab() {
                             <Card
                                 coverId={songs.find((s) => s.coverId)?.coverId || null}
                                 icon="playlist"
+                                image={images?.[p.id]}
                                 onMenu={(at) => openPlaylistMenu(at, p, songs)}
                                 onPlay={songs.length ? () => playSongs(songs, 0, { shuffle: false }) : undefined}
                                 seed={p.id}

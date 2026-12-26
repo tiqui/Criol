@@ -11,20 +11,20 @@ import type { IconName } from './icon';
 import styles from './page.module.css';
 
 /** Cor da capa (ou da semente) para o fundo dos cabeçalhos. */
-export const useHeaderColor = (coverId: null | string | undefined, seed: string) => {
+export const useHeaderColor = (coverId: null | string | undefined, seed: string, src?: null | string) => {
     const config = useActiveConfig();
     const base = useCurrentBase(config);
     const enabled = useSettings((s) => s.coverColors);
     const [color, setColor] = useState<null | string>(null);
     useEffect(() => {
         setColor(null);
-        if (!enabled || !coverId || !config) return;
+        if (!enabled || (!src && (!coverId || !config))) return;
         let alive = true;
-        void coverColor(getSource(config).coverUrl(coverId, 96)).then((c) => alive && setColor(c));
+        void coverColor(src || getSource(config!).coverUrl(coverId!, 96)).then((c) => alive && setColor(c));
         return () => {
             alive = false;
         };
-    }, [base, config, coverId, enabled]);
+    }, [base, config, coverId, enabled, src]);
     if (!enabled) return null;
     return color || seedColor(seed);
 };
@@ -44,17 +44,19 @@ interface HeroProps {
     actions?: ReactNode;
     /** Cor fixa do cabeçalho (sem ler a capa). */
     color?: string;
+    /** Imagem pronta no lugar da capa (playlist com imagem escolhida). */
+    image?: null | string;
 }
 
 /** Cabeçalho das páginas de álbum, artista, playlist, mix... */
-export function Hero({ actions, color: fixedColor, coverId, coverIds, description, icon, label, media, meta, round, seed, title }: HeroProps) {
-    const coverColor = useHeaderColor(fixedColor ? null : coverId, seed);
+export function Hero({ actions, color: fixedColor, coverId, coverIds, description, icon, image, label, media, meta, round, seed, title }: HeroProps) {
+    const coverColor = useHeaderColor(fixedColor ? null : coverId, seed, fixedColor ? null : image);
     const color = fixedColor || coverColor;
     return (
         <header className={styles.hero} style={color ? { '--hero-color': color } as React.CSSProperties : undefined}>
             <div className={styles.heroInner}>
                 <div className={clsx(styles.heroMedia, round && styles.round)}>
-                    {media || <Cover coverId={coverId} fallbackIds={coverIds} icon={icon} round={round} seed={seed} size="lg" />}
+                    {media || <Cover coverId={coverId} fallbackIds={coverIds} icon={icon} round={round} seed={seed} size="lg" src={image} />}
                 </div>
                 <div className={styles.heroText}>
                     {label && <span className={styles.label}>{label}</span>}

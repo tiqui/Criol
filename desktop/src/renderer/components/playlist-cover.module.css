@@ -1,0 +1,32 @@
+.button {
+    position: relative;
+    display: block;
+    width: 100%;
+    padding: 0;
+    overflow: hidden;
+    cursor: pointer;
+    background: none;
+    border: 0;
+    border-radius: inherit;
+}
+
+.overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 700;
+    color: #fff;
+    background: rgb(0 0 0 / 55%);
+    opacity: 0;
+    transition: opacity 0.15s;
+}
+
+.button:hover .overlay,
+.button:focus-visible .overlay {
+    opacity: 1;
+}

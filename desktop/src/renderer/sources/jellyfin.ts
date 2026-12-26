@@ -108,6 +108,7 @@ function toSong(raw: Json): Song {
         genres: raw.Genres || [],
         id: String(raw.Id),
         path,
+        replayGain: typeof raw.NormalizationGain === 'number' && Number.isFinite(raw.NormalizationGain) ? { trackGain: raw.NormalizationGain } : undefined,
         sampleRate: Number(stream.SampleRate) || 0,
         size: Number(source.Size) || 0,
         title: raw.Name || '',

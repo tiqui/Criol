@@ -8,10 +8,11 @@ const source = (id: string, url: string, username = 'tiqui'): SourceConfig => ({
 
 describe('juntar os dados do navegador à conta', () => {
     it('o perfil da conta fica e o do navegador completa o que falta', () => {
-        const server = { accent: '#7c5cff', avatar: null, bio: '', createdAt: 5_000, displayName: 'tiqui', pinnedBadge: null, recaps: {}, seenRecaps: ['2026-10'] };
+        const server = { accent: '#7c5cff', avatar: null, banner: null, bio: '', createdAt: 5_000, displayName: 'tiqui', pinnedBadge: null, recaps: {}, seenRecaps: ['2026-10'] };
         const local = {
             accent: '#1db954',
             avatar: 'data:image/jpeg;base64,AA',
+            banner: 'data:image/gif;base64,R0',
             bio: 'jazz de manhã',
             createdAt: 1_000,
             displayName: 'Outro',
@@ -22,6 +23,7 @@ describe('juntar os dados do navegador à conta', () => {
         expect(joinProfiles(server, local)).toEqual({
             accent: '#7c5cff',
             avatar: local.avatar,
+            banner: local.banner,
             bio: 'jazz de manhã',
             createdAt: 1_000,
             displayName: 'tiqui',

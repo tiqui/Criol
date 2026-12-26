@@ -172,10 +172,6 @@
     border-top: 1px solid var(--border);
 }
 
-.profile {
-    gap: 12px;
-}
-
 /* Barra estreita: só ícones. */
 @container (width < 140px) {
     .label,

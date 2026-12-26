@@ -9,6 +9,7 @@ import { Card, Carousel } from '@/components/cards';
 import { openMenu } from '@/components/menu';
 import { MixCover, mixColor } from '@/components/mix-cover';
 import { Hero, Page, Section } from '@/components/page';
+import { PlaylistCover } from '@/components/playlist-cover';
 import { SongList } from '@/components/song-list';
 import { toast } from '@/components/toast';
 import { Button, Empty, IconButton } from '@/components/ui';
@@ -16,7 +17,7 @@ import { useListening } from '@/insights/listening-db';
 import { mixText } from '@/insights/mix-text';
 import { regenerateMix, useMixes } from '@/insights/mixes';
 import type { Album } from '@/library/library';
-import { createPlaylist, toggleFavorite, updatePlaylist, useIsFavorite, useLibrary } from '@/library/store';
+import { createPlaylist, toggleFavorite, updatePlaylist, useIsFavorite, useLibrary, usePlaylistImage } from '@/library/store';
 import { formatLongDuration } from '@/lib/format';
 import { routes } from '@/lib/nav';
 import { playSongs, startRadio } from '@/player/store';
@@ -260,6 +261,7 @@ function PlaylistContent() {
     const { id = '' } = useParams();
     const library = useLibrary((s) => s.library);
     const playlist = useLibrary((s) => s.playlists.find((p) => p.id === id));
+    const image = usePlaylistImage(id);
     const songs = useMemo(() => (playlist ? playlistSongs(playlist, library.songsById) : []), [library, playlist]);
     if (!playlist) return <NotFound />;
     const duration = songs.reduce((n, s) => n + s.durationMs, 0);
@@ -277,7 +279,9 @@ function PlaylistContent() {
                 coverId={cover}
                 description={playlist.comment}
                 icon="playlist"
+                image={image}
                 label={t('library.playlist')}
+                media={<PlaylistCover cover={cover} image={image} playlist={playlist} />}
                 meta={
                     <>
                         <span>{t('common.songCount', { count: songs.length, formatted: songs.length })}</span>

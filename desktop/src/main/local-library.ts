@@ -53,6 +53,7 @@ export async function fileResponse(path: string, range: null | string): Promise<
             headers: {
                 'Accept-Ranges': 'bytes',
                 'Content-Length': String(end - start + 1),
+                'Access-Control-Allow-Origin': '*',
                 'Content-Range': `bytes ${start}-${end}/${size}`,
                 'Content-Type': type,
             },
@@ -61,7 +62,8 @@ export async function fileResponse(path: string, range: null | string): Promise<
     }
     const stream = Readable.toWeb(createReadStream(path)) as ReadableStream;
     return new Response(stream, {
-        headers: { 'Accept-Ranges': 'bytes', 'Content-Length': String(size), 'Content-Type': type },
+        // Liberado para o Web Audio (equalizador e volume igual) ler o som.
+        headers: { 'Accept-Ranges': 'bytes', 'Access-Control-Allow-Origin': '*', 'Content-Length': String(size), 'Content-Type': type },
         status: 200,
     });
 }

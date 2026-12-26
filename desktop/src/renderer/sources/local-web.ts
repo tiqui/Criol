@@ -1,6 +1,7 @@
 import { createStore, del, get, set, type UseStore } from 'idb-keyval';
 
 import { tagsFromPath } from '@shared/path-tags';
+import { replayGainFromTags } from '@shared/replay-gain';
 import { normalizeText, parseYear, splitArtists, splitGenres, stableId } from '@shared/text';
 import type { Song } from '@shared/types';
 
@@ -150,7 +151,7 @@ export function createWebLocalSource(config: SourceConfig): MusicSource {
             for (const found of audio) {
                 const file = await found.handle.getFile();
                 const prev = previous[found.rel];
-                if (prev && prev.lastModified === file.lastModified && prev.size === file.size) {
+                if (prev && prev.lastModified === file.lastModified && prev.size === file.size && prev.song.replayGain) {
                     next[found.rel] = prev;
                 } else {
                     const folder = found.rel.includes('/') ? found.rel.slice(0, found.rel.lastIndexOf('/')) : '';
@@ -190,6 +191,7 @@ export function createWebLocalSource(config: SourceConfig): MusicSource {
                             id: stableId(`song:${found.rel}`),
                             lyricsPath: sidecar || null,
                             path: found.rel,
+                            replayGain: replayGainFromTags(common as unknown as Record<string, unknown>),
                             sampleRate: format?.sampleRate || 0,
                             size: file.size,
                             title: common?.title || (hasTags ? stem(found.rel.split('/').pop() || found.rel) : guess.title),

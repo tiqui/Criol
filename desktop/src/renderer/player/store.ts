@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 
+import { replayGainFactor } from '@shared/replay-gain';
 import type { Song } from '@shared/types';
 
 import { toast } from '@/components/toast';
@@ -7,12 +8,13 @@ import i18n from '@/i18n';
 import { randomId } from '@/lib/md5';
 import { currentLibrary, libraryState } from '@/library/store';
 import { useListening } from '@/insights/listening-db';
-import { settings } from '@/settings/store';
+import { settings, useSettings } from '@/settings/store';
 import { failover } from '@/sources/endpoint';
 import { getActiveConfig, getActiveSource } from '@/sources/store';
 
 import { pickAlbums, pickSongs, shuffled } from './auto-dj';
 import { engine } from './engine';
+import { normalizeBands } from './equalizer';
 import { buildRadio, RADIO_REFILL_AT, RADIO_REFILL_SIZE, RADIO_START_SIZE } from './song-radio';
 
 export interface QueueItem {
@@ -100,7 +102,13 @@ const claimQueue = () => {
     queueSourceId = libraryState().sourceId;
 };
 
-async function loadCurrent(autoplay: boolean, startMs = 0) {
+/** Volume igual (ReplayGain) da música, pelas configurações. */
+const gainFor = (song: null | Song | undefined) => {
+    const s = settings();
+    return replayGainFactor(song, { fallback: s.replayGainFallback, mode: s.replayGainMode, preamp: s.replayGainPreamp, preventClipping: s.replayGainClip });
+};
+
+async function loadCurrent(autoplay: boolean, startMs = 0, crossfadeMs = 0) {
     const item = currentItem();
     const previous = loadedSong;
     if (!item) {
@@ -122,7 +130,7 @@ async function loadCurrent(autoplay: boolean, startMs = 0) {
     try {
         const url = await source.streamUrl(item.song);
         if (loadedKey !== item.key) return;
-        await engine.load(item.key, url, autoplay, startMs);
+        await engine.load(item.key, url, autoplay, startMs, { crossfadeMs, curve: settings().crossfadeCurve, gain: gainFor(item.song) });
     } catch (error) {
         if (loadedKey === item.key) void handleError(error instanceof Error ? error.message : 'load');
     }
@@ -139,7 +147,7 @@ const schedulePreload = () => {
         const source = getActiveSource();
         if (!source) return;
         try {
-            engine.preload(item.key, await source.streamUrl(item.song));
+            engine.preload(item.key, await source.streamUrl(item.song), gainFor(item.song));
         } catch {
             /* tenta de novo ao tocar */
         }
@@ -165,13 +173,36 @@ async function handleError(reason: string) {
     else set({ status: 'paused' });
 }
 
+/** Música em que a transição suave já começou (para não repetir). */
+let crossfadedKey: null | string = null;
+
+/** Transição suave: perto do fim, a próxima música entra enquanto a atual some. */
+function maybeCrossfade(position: number, duration: number) {
+    const s = settings();
+    if (!s.crossfadeEnabled || !loadedKey || crossfadedKey === loadedKey || engine.crossfading) return;
+    const { repeat, sleepEndOfSong, status } = state();
+    if (status !== 'playing' || repeat === 'one' || sleepEndOfSong) return;
+    const fadeMs = Math.min(12, Math.max(1, s.crossfadeSeconds)) * 1000;
+    const remaining = duration - position;
+    // Músicas curtas (ou duração ainda desconhecida) acabam normalmente.
+    if (duration < fadeMs * 2 + 5000 || remaining > fadeMs || remaining < 400) return;
+    const target = nextIndex(false);
+    const current = currentItem();
+    const upcoming = target === null ? null : state().queue[target];
+    if (target === null || !current || !upcoming || target === state().index) return;
+    crossfadedKey = loadedKey;
+    // Faixas seguidas do mesmo álbum tocam emendadas (discos ao vivo, álbuns conceituais).
+    if (s.crossfadeSkipAlbums && upcoming.song.albumId === current.song.albumId) return;
+    set({ index: target });
+    void loadCurrent(true, 0, remaining);
+}
+
 let attached = false;
 export function attachEngine() {
     if (attached) return;
     attached = true;
     const { muted, volume } = loadVolume();
     set({ muted, volume });
-    engine.setVolume(volume, muted);
     engine.attach({
         onEnded: () => {
             const { sleepEndOfSong } = state();
@@ -195,14 +226,31 @@ export function attachEngine() {
             }
             set({ status });
         },
+        onPlainMode: () => {
+            if (settings().eqEnabled) toast.info(i18n.t('player.equalizerUnavailable'));
+        },
         onTime: (position, duration, buffered) => {
             usePosition.setState({ buffered, duration: duration || currentItem()?.song.durationMs || 0, position });
+            if (duration > 0) maybeCrossfade(position, duration);
             const { sleepAt } = state();
             if (sleepAt && Date.now() >= sleepAt) {
                 set({ sleepAt: null });
                 pause();
             }
         },
+    });
+    engine.setVolume(volume, muted);
+    const applyEq = () => {
+        const s = settings();
+        engine.setEqualizer(s.eqEnabled, normalizeBands(s.eqBands), s.eqPreamp);
+    };
+    applyEq();
+    useSettings.subscribe((s, prev) => {
+        if (s.eqEnabled !== prev.eqEnabled || s.eqBands !== prev.eqBands || s.eqPreamp !== prev.eqPreamp) applyEq();
+        if (s.replayGainMode !== prev.replayGainMode || s.replayGainPreamp !== prev.replayGainPreamp || s.replayGainFallback !== prev.replayGainFallback || s.replayGainClip !== prev.replayGainClip) {
+            const nextItem = nextIndex(false);
+            engine.setGains(gainFor(loadedSong), gainFor(nextItem === null ? null : state().queue[nextItem]?.song));
+        }
     });
 }
 
@@ -363,6 +411,9 @@ export function toggleMute() {
     engine.setVolume(state().volume, muted);
     saveVolume();
 }
+
+/** O equalizador funciona aqui (o som passa pelo Web Audio). */
+export const equalizerAvailable = () => engine.equalizerAvailable;
 
 export function setSpeed(speed: number) {
     set({ speed });

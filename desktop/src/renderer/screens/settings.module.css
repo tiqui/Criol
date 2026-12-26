@@ -215,3 +215,187 @@
     font-size: 13px;
     color: var(--fg-muted);
 }
+
+/* Versão nova: cartão com o botão de atualizar e o que muda. */
+.update {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    margin: 12px 16px 0;
+    background: color-mix(in srgb, var(--primary) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--primary) 35%, transparent);
+    border-radius: 12px;
+}
+
+.update-head {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+}
+
+.update-head div {
+    display: flex;
+    flex-direction: column;
+}
+
+.update-head strong {
+    font-size: 16px;
+}
+
+.update-head span:not(.update-dot) {
+    font-size: 13px;
+    color: var(--fg-muted);
+}
+
+.update-dot {
+    flex-shrink: 0;
+    width: 10px;
+    height: 10px;
+    background: #ff4f4f;
+    border-radius: 50%;
+    box-shadow: 0 0 0 4px rgb(255 79 79 / 20%);
+}
+
+.update-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+}
+
+.update-hint {
+    font-size: 13px;
+    color: var(--fg-muted);
+}
+
+.update-code {
+    padding: 6px 10px;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 13px;
+    background: var(--surface-high);
+    border-radius: 8px;
+}
+
+.notes-title {
+    margin-top: 4px;
+    font-size: 14px;
+    font-weight: 800;
+}
+
+.notes-version {
+    margin-top: 6px;
+    font-size: 13px;
+    color: var(--fg-muted);
+}
+
+.notes {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 340px;
+    padding-right: 6px;
+    overflow-y: auto;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.notes h4 {
+    margin-top: 6px;
+    font-size: 12px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--fg-muted);
+}
+
+.note-item {
+    position: relative;
+    padding-left: 16px;
+}
+
+.note-item::before {
+    position: absolute;
+    top: 0.62em;
+    left: 3px;
+    width: 5px;
+    height: 5px;
+    content: '';
+    background: var(--primary);
+    border-radius: 50%;
+}
+
+/* Controle deslizante com o valor ao lado (transição suave). */
+.range {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+}
+
+.range input {
+    width: min(220px, 40vw);
+    accent-color: var(--primary);
+}
+
+.range span {
+    min-width: 52px;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    color: var(--fg-muted);
+    text-align: right;
+}
+
+/* Equalizador: uma coluna por faixa, com o controle de pé. */
+.eq {
+    display: flex;
+    gap: 4px;
+    justify-content: space-between;
+    padding: 18px 16px 6px;
+    overflow-x: auto;
+    transition: opacity 0.2s;
+}
+
+.eq-off {
+    opacity: 0.45;
+}
+
+.eq-band {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 8px;
+    align-items: center;
+    min-width: 38px;
+}
+
+.eq-band input {
+    width: 28px;
+    height: 150px;
+    accent-color: var(--primary);
+    cursor: pointer;
+    writing-mode: vertical-lr;
+    direction: rtl;
+}
+
+.eq-band input:disabled {
+    cursor: default;
+}
+
+.eq-value {
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    color: var(--fg-muted);
+    white-space: nowrap;
+}
+
+.eq-label {
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.eq-divider {
+    flex-shrink: 0;
+    width: 1px;
+    margin: 22px 4px 26px;
+    background: var(--border);
+}

@@ -1,3 +1,4 @@
+import { replayGainFromSubsonic } from '@shared/replay-gain';
 import { normalizeText, parseYear, splitArtists, splitGenres } from '@shared/text';
 import type { Song } from '@shared/types';
 
@@ -128,6 +129,7 @@ function toSong(raw: Json, album?: AlbumInfo): Song {
         genres,
         id: String(raw.id),
         path,
+        replayGain: replayGainFromSubsonic(raw.replayGain),
         sampleRate: Number(raw.samplingRate) || 0,
         size: Number(raw.size) || 0,
         title: raw.title || raw.name || '',

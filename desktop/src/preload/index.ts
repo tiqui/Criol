@@ -6,6 +6,8 @@ const api: CriolDesktopApi = {
     answerClose: (action) => ipcRenderer.send('window:close-answer', action),
     appInfo: () => ipcRenderer.invoke('app:info'),
     indexLyricsFolders: (folders) => ipcRenderer.invoke('lyrics:indexFolders', folders),
+    installInfo: () => ipcRenderer.invoke('update:info'),
+    installUpdate: (url) => ipcRenderer.invoke('update:install', url),
     loadLocal: (sourceId, root) => ipcRenderer.invoke('local:load', sourceId, root),
     localEmbeddedLyrics: (sourceId, songId) => ipcRenderer.invoke('local:embeddedLyrics', sourceId, songId),
     onCloseRequest: (callback) => {
@@ -28,6 +30,11 @@ const api: CriolDesktopApi = {
         const listener = (_event: unknown, command: Parameters<typeof callback>[0]) => callback(command);
         ipcRenderer.on('player:command', listener);
         return () => ipcRenderer.removeListener('player:command', listener);
+    },
+    onUpdateProgress: (callback) => {
+        const listener = (_event: unknown, received: number, total: number) => callback(received, total);
+        ipcRenderer.on('update:progress', listener);
+        return () => ipcRenderer.removeListener('update:progress', listener);
     },
     openExternal: (url) => ipcRenderer.invoke('app:openExternal', url),
     pickFolder: (title) => ipcRenderer.invoke('dialog:pickFolder', title),

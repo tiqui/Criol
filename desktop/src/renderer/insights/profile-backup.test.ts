@@ -28,6 +28,7 @@ const listen = (id: string, title: string, playedAt: number, patch: Partial<List
 const profile = (patch: Partial<LocalProfile> = {}): LocalProfile => ({
     accent: '#1db954',
     avatar: null,
+    banner: null,
     bio: '',
     createdAt: 2_000,
     displayName: '',
@@ -58,7 +59,7 @@ describe('backup do perfil', () => {
     });
 
     it('o perfil daqui fica e só entra o que está vazio', () => {
-        const incoming = { accent: '#ff8a3d', avatar: 'data:image/jpeg;base64,AQID', bio: 'Ouço jazz de manhã', createdAt: 1_000, displayName: 'Outro nome', pinnedBadge: 'night-owl' };
+        const incoming = { accent: '#ff8a3d', avatar: 'data:image/jpeg;base64,AQID', banner: null, bio: 'Ouço jazz de manhã', createdAt: 1_000, displayName: 'Outro nome', pinnedBadge: 'night-owl' };
         const { filled, patch } = mergeProfile(profile({ displayName: 'tiqui', seenRecaps: ['2026-09'] }), incoming, ['2026-10']);
         expect(patch.displayName).toBeUndefined();
         expect(patch.accent).toBeUndefined();

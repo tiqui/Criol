@@ -225,7 +225,8 @@
         "recentlyPlayed": "Tocados recentemente",
         "releases": "Lançamentos",
         "shuffleExplore": "Sortear outros",
-        "yourArtists": "Seus artistas"
+        "yourArtists": "Seus artistas",
+        "updateAvailable": "{{greeting}}, atualização do app disponível!"
     },
     "library": {
         "album": "Álbum",
@@ -384,7 +385,8 @@
         "sleepUntil": "Para às {{time}}",
         "speed": "Velocidade ({{speed}}×)",
         "unmute": "Ativar som",
-        "volume": "Volume"
+        "volume": "Volume",
+        "equalizerUnavailable": "Este servidor não libera o som para o equalizador: a música toca sem ele."
     },
     "playlist": {
         "added_one": "Adicionada a {{name}}",
@@ -400,7 +402,9 @@
         "name": "Nome",
         "new": "Nova playlist",
         "removeSong": "Remover da playlist",
-        "rename": "Renomear"
+        "rename": "Renomear",
+        "chooseImage": "Escolher imagem",
+        "removeImage": "Remover imagem"
     },
     "profile": {
         "achievements": "Conquistas",
@@ -443,7 +447,12 @@
             "loyalty": "Fidelidade",
             "novelty": "Novidade",
             "variety": "Variedade"
-        }
+        },
+        "addBanner": "Pôr banner",
+        "changeBanner": "Trocar banner",
+        "removeBanner": "Remover banner",
+        "gifHint": "Foto e banner aceitam GIF animado (até {{avatar}} MB na foto e {{banner}} MB no banner).",
+        "gifTooBig": "GIF grande demais: o limite é {{size}} MB"
     },
     "queue": {
         "andMore_one": "e mais {{count}} música",
@@ -555,7 +564,26 @@
         "about": {
             "desktop": "App para computador",
             "text": "Player de música para pastas do computador, Navidrome/Subsonic e Jellyfin. Seu histórico, perfil e mixes ficam só neste aparelho.",
-            "web": "Versão web"
+            "web": "Versão web",
+            "updateTitle": "Criol {{version}} disponível",
+            "publishedAt": "Publicada em {{date}}",
+            "update": "Atualizar",
+            "downloading": "Baixando… {{pct}}%",
+            "updateHintWindows": "Baixa o instalador e fecha o Criol para ele rodar. Seus dados continuam.",
+            "updateHintMac": "Baixa o instalador e abre: arraste o Criol para Aplicativos, como na primeira vez.",
+            "updateHintPage": "Abre a página da versão nova para baixar o pacote do seu sistema.",
+            "updateHintWeb": "No servidor, baixe a imagem nova e reinicie o contêiner:",
+            "copy": "Copiar",
+            "copied": "Copiado",
+            "installerOpened": "Instalador aberto",
+            "updateFailed": "Não foi possível baixar a atualização",
+            "whatsNew": "O que muda",
+            "check": "Procurar atualização",
+            "checkFailed": "Não foi possível falar com o GitHub agora.",
+            "upToDate": "Você está na versão mais nova.",
+            "updates": "Atualizações",
+            "notices": "Avisar quando houver versão nova",
+            "noticesHint": "Confere de tempos em tempos e avisa na saudação da tela inicial e com uma bolinha aqui em Sobre. Desligado, só confere quando você pedir."
         },
         "appearance": {
             "accent": "Cor de destaque",
@@ -563,7 +591,7 @@
             "coverColorsHint": "Álbuns, artistas e playlists ganham o tom da capa.",
             "custom": "Escolher cor",
             "followDay": "Seguir o dia",
-            "followDayHint": "Clara de manhã, vai escurecendo à tarde até ficar escura à noite. O tema escolhido acima é uma das pontas.",
+            "followDayHint": "Claro das 6h às 18h e escuro à noite. O tema escolhido acima vale para o período dele (um tema escuro é o da noite).",
             "language": "Idioma",
             "playerBlur": "Capa desfocada no player",
             "playerBlurHint": "Fundo do player em tela cheia com a capa da música.",
@@ -598,6 +626,7 @@
             "fields": {
                 "accent": "cor",
                 "avatar": "foto",
+                "banner": "banner",
                 "bio": "bio",
                 "name": "nome",
                 "pinned": "conquista fixada"
@@ -658,7 +687,8 @@
             "history": "Perfil e histórico",
             "lyrics": "Letras",
             "playback": "Reprodução",
-            "sources": "Fontes"
+            "sources": "Fontes",
+            "sound": "Som"
         },
         "sources": {
             "remove": "Remover fonte",
@@ -673,6 +703,59 @@
             "addresses": "Endereços do servidor",
             "hasFallback": "Alternativo: {{url}}",
             "usingFallback": "Usando o endereço alternativo (o principal não respondeu)"
+        },
+        "sound": {
+            "replayGain": "Volume igual entre as músicas",
+            "replayGainMode": "Volume igual (ReplayGain)",
+            "replayGainHint": "Usa o ganho gravado nas tags (ou calculado pelo Navidrome/Jellyfin) para as músicas tocarem na mesma altura. \"Álbum\" mantém a diferença entre as faixas de um mesmo disco.",
+            "replayGainModes": {
+                "off": "Desligado",
+                "track": "Por música",
+                "album": "Por álbum"
+            },
+            "preamp": "Ajuste",
+            "preampHint": "Somado ao ganho de todas as músicas.",
+            "fallback": "Músicas sem ganho",
+            "fallbackHint": "Volume das músicas que não têm a tag. Elas costumam ser mais altas: abaixar um pouco equilibra.",
+            "clip": "Evitar distorção",
+            "clipHint": "O ganho nunca passa do pico da música.",
+            "crossfade": "Transição suave",
+            "crossfadeEnabled": "Transição suave entre faixas",
+            "crossfadeHint": "A próxima música começa enquanto a atual vai sumindo.",
+            "crossfadeSeconds": "Duração",
+            "seconds_one": "{{count}} s",
+            "seconds_other": "{{count}} s",
+            "curve": "Curva",
+            "curveHint": "\"Suave\" mantém o volume constante no meio da transição; \"Linear\" abaixa uma enquanto sobe a outra em linha reta.",
+            "curves": {
+                "equalPower": "Suave",
+                "linear": "Linear"
+            },
+            "skipAlbums": "Emendar faixas do mesmo álbum",
+            "skipAlbumsHint": "Faixas seguidas de um mesmo disco tocam sem transição (bom para discos ao vivo e álbuns que emendam uma música na outra).",
+            "eq": "Equalizador",
+            "eqEnabled": "Usar equalizador",
+            "eqHint": "Dez faixas, de graves (à esquerda) a agudos.",
+            "eqUnavailable": "Indisponível com este servidor: ele não libera o som para o equalizador (CORS).",
+            "eqPreset": "Predefinição",
+            "eqPreamp": "Pré-amplificação",
+            "eqPreampShort": "Pré",
+            "eqTip": "Duplo clique numa faixa volta para 0 dB. Se reforçar muito os graves, abaixe a pré-amplificação para o som não distorcer.",
+            "presets": {
+                "flat": "Plano",
+                "bass": "Mais graves",
+                "treble": "Mais agudos",
+                "vocal": "Voz",
+                "rock": "Rock",
+                "pop": "Pop",
+                "jazz": "Jazz",
+                "electronic": "Eletrônica",
+                "hiphop": "Hip-hop",
+                "classical": "Clássica",
+                "acoustic": "Acústico",
+                "loudness": "Volume baixo",
+                "custom": "Personalizado"
+            }
         }
     },
     "sources": {

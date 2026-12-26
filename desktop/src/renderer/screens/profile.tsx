@@ -15,9 +15,10 @@ import { monthKey, useListening, type ListenEntry } from '@/insights/listening-d
 import { DAY_MS, getStreaks, type RankedItem, summarize } from '@/insights/listening-stats';
 import { formatMonth } from '@/insights/monthly-recap';
 import { ARCHETYPE_ICON, getAchievements, getListenerDna } from '@/insights/profile-insights';
-import { imageToAvatar, PROFILE_ACCENTS, useProfile } from '@/insights/profile-store';
+import { AVATAR_GIF_MAX, BANNER_GIF_MAX, imageToAvatar, imageToBanner, PROFILE_ACCENTS, useProfile } from '@/insights/profile-store';
 import { useLibrary } from '@/library/store';
 import { formatDate, formatNumber, relativeTime } from '@/lib/format';
+import { ImageTooBigError, MB } from '@/lib/images';
 import { useIsMobile } from '@/lib/hooks';
 import { routes } from '@/lib/nav';
 import { ProfileAvatar, useProfileName } from '@/layout/profile-avatar';
@@ -34,6 +35,18 @@ function EditProfile({ close }: { close: () => void }) {
     const [bio, setBio] = useState(profile.bio);
     const [accent, setAccent] = useState(profile.accent);
     const fileRef = useRef<HTMLInputElement>(null);
+    const bannerRef = useRef<HTMLInputElement>(null);
+    const pick = async (e: React.ChangeEvent<HTMLInputElement>, convert: (file: Blob) => Promise<string>, key: 'avatar' | 'banner') => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file) return;
+        try {
+            profile.update({ [key]: await convert(file) });
+        } catch (error) {
+            if (error instanceof ImageTooBigError) toast.error(t('profile.gifTooBig', { size: error.maxBytes / MB }));
+            else toast.error(t('profile.photoFailed'));
+        }
+    };
     return (
         <form
             className={styles.edit}
@@ -43,6 +56,20 @@ function EditProfile({ close }: { close: () => void }) {
                 close();
             }}
         >
+            <div className={styles.editBanner} style={profile.banner ? { backgroundImage: `url("${profile.banner}")` } : { background: `linear-gradient(135deg, ${accent}, color-mix(in srgb, ${accent} 30%, #000))` }}>
+                <div className={styles.editBannerActions}>
+                    <Button icon="image" onClick={() => bannerRef.current?.click()} size="sm">
+                        {t(profile.banner ? 'profile.changeBanner' : 'profile.addBanner')}
+                    </Button>
+                    {profile.banner && (
+                        <Button onClick={() => profile.update({ banner: null })} size="sm">
+                            {t('profile.removeBanner')}
+                        </Button>
+                    )}
+                </div>
+                <input accept="image/*" hidden onChange={(e) => void pick(e, imageToBanner, 'banner')} ref={bannerRef} type="file" />
+            </div>
+            <p className={styles.editHint}>{t('profile.gifHint', { avatar: AVATAR_GIF_MAX / MB, banner: BANNER_GIF_MAX / MB })}</p>
             <div className={styles.editAvatar}>
                 <ProfileAvatar size={88} />
                 <div className={styles.editAvatarActions}>
@@ -55,21 +82,7 @@ function EditProfile({ close }: { close: () => void }) {
                         </Button>
                     )}
                 </div>
-                <input
-                    accept="image/*"
-                    hidden
-                    onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        if (!file) return;
-                        try {
-                            profile.update({ avatar: await imageToAvatar(file) });
-                        } catch {
-                            toast.error(t('profile.photoFailed'));
-                        }
-                    }}
-                    ref={fileRef}
-                    type="file"
-                />
+                <input accept="image/*" hidden onChange={(e) => void pick(e, imageToAvatar, 'avatar')} ref={fileRef} type="file" />
             </div>
             <TextInput label={t('profile.name')} maxLength={40} onChange={(e) => setName(e.target.value)} value={name} />
             <TextInput label={t('profile.bio')} maxLength={160} onChange={(e) => setBio(e.target.value)} value={bio} />
@@ -168,7 +181,8 @@ function ProfileContent() {
 
     return (
         <Page className={styles.profile}>
-            <header className={styles.hero} style={{ '--accent': profile.accent } as React.CSSProperties}>
+            <header className={clsx(styles.hero, profile.banner && styles.withBanner)} style={{ '--accent': profile.accent } as React.CSSProperties}>
+                {profile.banner && <img alt="" className={styles.banner} draggable={false} src={profile.banner} />}
                 <div className={styles.heroMain}>
                     <ProfileAvatar size={isMobile ? 96 : 132} />
                     <div className={styles.heroText}>

@@ -3,6 +3,7 @@ import { join, relative, resolve, sep } from 'node:path';
 import { parseFile } from 'music-metadata';
 
 import { tagsFromPath } from '@shared/path-tags';
+import { replayGainFromTags } from '@shared/replay-gain';
 import { normalizeText, parseYear, splitArtists, splitGenres, stableId } from '@shared/text';
 import type { LocalScanResult, ScanProgress, Song } from '@shared/types';
 
@@ -165,6 +166,7 @@ async function readSong(file: FoundFile, previous: IndexedFile | undefined, lyri
         id: stableId(`song:${file.rel}`),
         lyricsPath: lyricsPath || null,
         path: file.rel,
+        replayGain: replayGainFromTags(common as unknown as Record<string, unknown>),
         sampleRate: format?.sampleRate || 0,
         size: file.size,
         title: common?.title || (hasTags ? stem(name) : guess.title),
@@ -364,7 +366,8 @@ export function createLocalLibrary(host: LocalLibraryHost) {
             while (queue.length) {
                 const file = queue.pop()!;
                 const prev = prevFiles[file.rel];
-                if (prev && prev.mtimeMs === file.mtimeMs && prev.size === file.size) {
+                // Índices de antes do volume igual não têm replayGain: lê a música de novo uma vez.
+                if (prev && prev.mtimeMs === file.mtimeMs && prev.size === file.size && prev.song.replayGain) {
                     next[file.rel] = prev;
                 } else {
                     const song = await readSong(file, prev, lyricFiles);

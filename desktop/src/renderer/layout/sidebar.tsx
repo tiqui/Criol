@@ -14,7 +14,6 @@ import { navigate as go, routes } from '@/lib/nav';
 import { useSettings } from '@/settings/store';
 import { useSources } from '@/sources/store';
 
-import { ProfileAvatar, useProfileName } from './profile-avatar';
 import styles from './sidebar.module.css';
 
 function Item({ end, icon, label, to }: { to: string; icon: IconName; label: string; end?: boolean }) {
@@ -51,7 +50,6 @@ export function Sidebar() {
     const sources = useSources((s) => s.sources);
     const activeId = useSources((s) => s.activeId);
     const active = sources.find((s) => s.id === activeId);
-    const name = useProfileName();
     const mac = isDesktopApp() && desktopPlatform() === 'darwin';
 
     return (
@@ -125,10 +123,6 @@ export function Sidebar() {
             </div>
 
             <div className={styles.footer}>
-                <NavLink className={({ isActive }) => clsx(styles.item, styles.profile, isActive && styles.active)} title={t('nav.profile')} to="/profile">
-                    <ProfileAvatar size={26} />
-                    <span className={clsx(styles.label, 'truncate')}>{name || t('nav.profile')}</span>
-                </NavLink>
                 <NavLink className={({ isActive }) => clsx(styles.item, isActive && styles.active)} title={t('nav.settings')} to="/settings">
                     <Icon name="settings" size={20} />
                     <span className={styles.label}>{t('nav.settings')}</span>

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
 
+import { useUpdateNotice } from '@/app/updates';
 import { Icon } from '@/components/icon';
 import { confirm, openModal } from '@/components/modal';
 import { Page, PageTitle } from '@/components/page';
@@ -26,12 +27,14 @@ import { AccountSection } from '@/account/account-settings';
 import { accountsEnabled } from '@/account/api';
 
 import { AddSourceForm, ServerAddressForm } from './add-source';
+import { AboutSection } from './settings-about';
+import { SoundSection } from './settings-sound';
 import { Group, Row } from './settings-layout';
 import styles from './settings.module.css';
 
-type SectionId = 'about' | 'account' | 'appearance' | 'history' | 'lyrics' | 'playback' | 'sources';
+type SectionId = 'about' | 'account' | 'appearance' | 'history' | 'lyrics' | 'playback' | 'sound' | 'sources';
 /** "Conta" só existe na versão web com contas. */
-const SECTIONS: SectionId[] = [...(accountsEnabled() ? (['account'] as SectionId[]) : []), 'sources', 'appearance', 'playback', 'lyrics', 'history', 'about'];
+const SECTIONS: SectionId[] = [...(accountsEnabled() ? (['account'] as SectionId[]) : []), 'sources', 'appearance', 'playback', 'sound', 'lyrics', 'history', 'about'];
 
 // ---------------------------------------------------------------------------
 
@@ -374,45 +377,22 @@ function HistorySection() {
     );
 }
 
-function AboutSection() {
-    const { t } = useTranslation();
-    const [version, setVersion] = useState(__CRIOL_VERSION__);
-    useEffect(() => {
-        void window.criolDesktop?.appInfo().then((info) => setVersion(info.version));
-    }, []);
-    return (
-        <Group>
-            <div className={styles.about}>
-                <img alt="" src="./favicon.svg" />
-                <div>
-                    <strong>Criol {version}</strong>
-                    <span>{isDesktopApp() ? t('settings.about.desktop') : t('settings.about.web')}</span>
-                </div>
-            </div>
-            <p className={styles.help}>{t('settings.about.text')}</p>
-            <div className={styles.addRow}>
-                <Button icon="web" onClick={() => (window.criolDesktop ? void window.criolDesktop.openExternal('https://github.com/tiqui/Criol') : window.open('https://github.com/tiqui/Criol', '_blank'))} size="sm">
-                    GitHub
-                </Button>
-            </div>
-        </Group>
-    );
-}
-
 export function SettingsScreen() {
     const { t } = useTranslation();
     const navigate = useNavigate();
     const { section: param } = useParams();
     const section: SectionId = SECTIONS.includes(param as SectionId) ? (param as SectionId) : 'sources';
+    const update = useUpdateNotice();
     return (
         <Page className={styles.settings}>
             <PageTitle>{t('nav.settings')}</PageTitle>
-            <Chips onChange={(v) => navigate(routes.settings(v), { replace: true })} options={SECTIONS.map((v) => ({ label: t(`settings.sections.${v}`), value: v }))} value={section} />
+            <Chips onChange={(v) => navigate(routes.settings(v), { replace: true })} options={SECTIONS.map((v) => ({ dot: v === 'about' && Boolean(update), label: t(`settings.sections.${v}`), value: v }))} value={section} />
             <div className={styles.body}>
                 {section === 'account' && <AccountSection />}
                 {section === 'sources' && <SourcesSection />}
                 {section === 'appearance' && <AppearanceSection />}
                 {section === 'playback' && <PlaybackSection />}
+                {section === 'sound' && <SoundSection />}
                 {section === 'lyrics' && <LyricsSettings />}
                 {section === 'history' && <HistorySection />}
                 {section === 'about' && <AboutSection />}

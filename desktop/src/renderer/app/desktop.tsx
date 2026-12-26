@@ -77,7 +77,15 @@ export function startDesktop() {
     const update = () => {
         const { index, queue, status } = usePlayer.getState();
         const song = queue[index]?.song;
+        const look = getComputedStyle(document.documentElement);
         const state: TrayState = {
+            colors: {
+                border: look.getPropertyValue('--border'),
+                fg: look.getPropertyValue('--fg'),
+                hover: look.getPropertyValue('--hover'),
+                muted: look.getPropertyValue('--fg-muted'),
+                surface: look.getPropertyValue('--surface'),
+            },
             labels: {
                 next: i18n.t('desktop.tray.next'),
                 nothing: i18n.t('player.nothingPlaying'),
@@ -98,4 +106,6 @@ export function startDesktop() {
     update();
     usePlayer.subscribe(update);
     i18n.on('languageChanged', update);
+    // Tema: as cores moram no style do <html> (styles/themes.ts).
+    new MutationObserver(update).observe(document.documentElement, { attributeFilter: ['style'] });
 }

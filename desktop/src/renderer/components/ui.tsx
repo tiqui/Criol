@@ -148,11 +148,11 @@ export function Segmented<T extends string>({ onChange, options, value }: { valu
 }
 
 /** Abas em pílulas, roláveis no celular. */
-export function Chips<T extends string>({ onChange, options, value }: { value: T; options: { label: string; value: T }[]; onChange: (value: T) => void }) {
+export function Chips<T extends string>({ onChange, options, value }: { value: T; options: { label: string; value: T; dot?: boolean }[]; onChange: (value: T) => void }) {
     return (
         <div className={styles.chips} role="tablist">
             {options.map((o) => (
-                <button aria-selected={o.value === value} className={styles.chip} key={o.value} onClick={() => onChange(o.value)} role="tab" type="button">
+                <button aria-selected={o.value === value} className={clsx(styles.chip, o.dot && styles.chipDot)} key={o.value} onClick={() => onChange(o.value)} role="tab" type="button">
                     {o.label}
                 </button>
             ))}

@@ -3,7 +3,7 @@ import type { MonthlyRecap, useProfile } from '@/insights/profile-store';
 import type { UserData } from '@/library/store';
 import type { SourceConfig } from '@/sources/types';
 
-export const PROFILE_KEYS = ['accent', 'avatar', 'bio', 'createdAt', 'displayName', 'pinnedBadge', 'recaps', 'seenRecaps'] as const;
+export const PROFILE_KEYS = ['accent', 'avatar', 'banner', 'bio', 'createdAt', 'displayName', 'pinnedBadge', 'recaps', 'seenRecaps'] as const;
 export type ProfileData = Pick<ReturnType<typeof useProfile.getState>, (typeof PROFILE_KEYS)[number]>;
 
 export interface SourcesData {
@@ -23,6 +23,7 @@ export function joinProfiles(server: ProfileData, local: ProfileData): ProfileDa
     return {
         accent: server.accent || local.accent,
         avatar: server.avatar || local.avatar,
+        banner: server.banner || local.banner || null,
         bio: server.bio?.trim() ? server.bio : local.bio,
         createdAt: Math.min(server.createdAt || Date.now(), local.createdAt || Date.now()),
         displayName: server.displayName?.trim() ? server.displayName : local.displayName,
@@ -53,6 +54,7 @@ export function joinUserData(server: UserData, local: UserData): UserData {
         favoriteSongs: union(server.favoriteSongs, local.favoriteSongs),
         lastPlayed: max(server.lastPlayed, local.lastPlayed),
         playCounts: max(server.playCounts, local.playCounts),
+        playlistImages: { ...(local.playlistImages || {}), ...(server.playlistImages || {}) },
         playlists,
         ratings: { ...(local.ratings || {}), ...(server.ratings || {}) },
     };

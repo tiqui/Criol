@@ -12,6 +12,7 @@ import { AdoptScreen, AuthScreen } from './account/auth-screen';
 import { describeLocalData, localOwner, setLocalOwner, wipeLocalData } from './account/local-data';
 import { prepareAccountSync } from './account/sync';
 import { App } from './app/app';
+import { loadProfileImages } from './insights/profile-store';
 import { bootstrap } from './app/bootstrap';
 import { settings } from './settings/store';
 import { resolvePalette } from './styles/daylight';
@@ -61,6 +62,7 @@ async function accountGate(): Promise<boolean> {
 }
 
 void migrateLegacyDatabases()
+    .then(loadProfileImages)
     .then(accountGate)
     .then((open) => {
         if (!open) return;

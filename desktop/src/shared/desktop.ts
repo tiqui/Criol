@@ -5,10 +5,15 @@ export type CloseAction = 'ask' | 'background' | 'quit';
 
 export type PlayerCommand = 'next' | 'previous' | 'toggle';
 
+/** Opções do menu da bandeja. */
+export type TrayCommand = 'open' | 'quit' | PlayerCommand;
+
 /** O que o ícone da bandeja mostra. Os textos vêm da interface, no idioma escolhido. */
 export interface TrayState {
     /** "Título · Artista"; vazio quando não há música na fila. */
     song: string;
     playing: boolean;
+    /** Cores do tema, para o menu próprio (Windows). */
+    colors: { border: string; fg: string; hover: string; muted: string; surface: string };
     labels: { next: string; nothing: string; open: string; pause: string; play: string; previous: string; quit: string };
 }

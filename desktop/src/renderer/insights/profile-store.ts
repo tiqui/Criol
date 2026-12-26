@@ -1,5 +1,8 @@
+import { createStore, getMany, setMany, type UseStore } from 'idb-keyval';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+
+import { imageFileToDataUrl, MB } from '@/lib/images';
 
 import type { RankedItem } from './listening-stats';
 
@@ -31,8 +34,10 @@ export const PROFILE_ACCENTS = ['#7c5cff', '#1db954', '#ff4fb1', '#ff8a3d', '#2f
 
 interface ProfileState {
     accent: string;
-    /** Foto em data URL (JPEG 512×512). */
+    /** Foto em data URL (JPEG 512×512 ou GIF). Fica no IndexedDB, não no localStorage. */
     avatar: null | string;
+    /** Banner do topo do perfil em data URL (JPEG 1500×500 ou GIF). Também no IndexedDB. */
+    banner: null | string;
     bio: string;
     createdAt: number;
     displayName: string;
@@ -49,6 +54,7 @@ export const useProfile = create<ProfileState>()(
         (set) => ({
             accent: PROFILE_ACCENTS[0],
             avatar: null,
+            banner: null,
             bio: '',
             createdAt: Date.now(),
             displayName: '',
@@ -61,21 +67,47 @@ export const useProfile = create<ProfileState>()(
         }),
         {
             name: 'criol_profile',
-            partialize: ({ accent, avatar, bio, createdAt, displayName, pinnedBadge, recaps, seenRecaps }) => ({
-                accent, avatar, bio, createdAt, displayName, pinnedBadge, recaps, seenRecaps,
+            // Foto e banner (podem ser GIFs de alguns MB) ficam no IndexedDB: ver loadProfileImages.
+            partialize: ({ accent, bio, createdAt, displayName, pinnedBadge, recaps, seenRecaps }) => ({
+                accent, bio, createdAt, displayName, pinnedBadge, recaps, seenRecaps,
             }),
             version: 1,
         },
     ),
 );
 
-/** Recorta a imagem no centro e reduz para 512×512 (data URL JPEG). */
-export async function imageToAvatar(file: Blob) {
-    const bitmap = await createImageBitmap(file);
-    const side = Math.min(bitmap.width, bitmap.height);
-    const canvas = document.createElement('canvas');
-    canvas.width = 512;
-    canvas.height = 512;
-    canvas.getContext('2d')!.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, 512, 512);
-    return canvas.toDataURL('image/jpeg', 0.88);
+export const AVATAR_GIF_MAX = 2 * MB;
+export const BANNER_GIF_MAX = 4 * MB;
+
+/** Foto do perfil: 512×512 recortada no centro, ou o GIF como veio. */
+export const imageToAvatar = (file: Blob) => imageFileToDataUrl(file, { height: 512, maxGifBytes: AVATAR_GIF_MAX, width: 512 });
+
+/** Banner do perfil: 1500×500 recortado no centro, ou o GIF como veio. */
+export const imageToBanner = (file: Blob) => imageFileToDataUrl(file, { height: 500, maxGifBytes: BANNER_GIF_MAX, quality: 0.85, width: 1500 });
+
+const IMAGE_KEYS = ['avatar', 'banner'] as const;
+let imageDb: UseStore | undefined;
+const imageStore = () => (imageDb ??= createStore('criol-profile-images', 'images'));
+
+/**
+ * Carrega foto e banner do IndexedDB (antes de o app abrir) e passa a gravar lá cada mudança.
+ * A foto de versões antigas, que ficava no localStorage, vem junto na primeira vez.
+ */
+export async function loadProfileImages() {
+    try {
+        const saved = await getMany<null | string | undefined>([...IMAGE_KEYS], imageStore());
+        const state = useProfile.getState();
+        const patch: Partial<Pick<ProfileState, 'avatar' | 'banner'>> = {};
+        IMAGE_KEYS.forEach((key, i) => {
+            if (saved[i] !== undefined) patch[key] = saved[i];
+        });
+        if (Object.keys(patch).length) useProfile.setState(patch);
+        else await setMany(IMAGE_KEYS.map((key) => [key, state[key]]), imageStore());
+    } catch {
+        /* sem IndexedDB: fica só na memória */
+    }
+    useProfile.subscribe((s, prev) => {
+        const changed = IMAGE_KEYS.filter((key) => s[key] !== prev[key]);
+        if (changed.length) void setMany(changed.map((key) => [key, s[key]]), imageStore()).catch(() => undefined);
+    });
 }

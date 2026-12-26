@@ -2,6 +2,32 @@
 
 As mudanças de cada versão do Criol para desktop e web.
 
+## [2.2.0] - 2026-12-26
+
+### Adicionado
+
+- Banner no perfil, com foto ou GIF animado (até 4 MB), e GIF animado na foto do perfil (até
+  2 MB). Foto e banner agora ficam no IndexedDB, sem o limite do localStorage.
+- Imagem nas playlists: clique na capa da playlist ou use o menu "…". Aceita GIF.
+- Aviso de versão nova: a saudação da tela inicial alterna com "atualização do app disponível!"
+  e o "Sobre", em Configurações, ganha uma bolinha, o que muda na versão e o botão Atualizar.
+  No Windows ele baixa e abre o instalador; no macOS abre o .dmg; no Linux e na versão web
+  mostra a página da versão ou o comando do Docker. Os avisos podem ser desligados no "Sobre".
+- Nova seção Som em Configurações:
+  - Volume igual entre as músicas (ReplayGain), por música ou por álbum, com ajuste, volume das
+    músicas sem tag e proteção contra distorção. O ganho vem das tags dos arquivos, do Navidrome
+    ou do Jellyfin (nos servidores, aparece depois da próxima sincronização).
+  - Transição suave entre faixas, de 1 a 12 segundos, com curva suave ou linear e a opção de
+    emendar sem transição as faixas seguidas do mesmo álbum.
+  - Equalizador de 10 faixas com pré-amplificação e 12 predefinições.
+
+### Mudado
+
+- "Seguir o dia" ficou mais simples: claro das 6h às 18h e escuro à noite, sem meio-termo.
+- O perfil saiu do rodapé da barra lateral; fica só a foto no canto de cima.
+- Menu do ícone perto do relógio (Windows): o cartão tem sempre o mesmo tamanho e o título
+  longo desliza em loop.
+
 ## [2.1.7] - 2026-12-10
 
 ### Adicionado

@@ -39,6 +39,16 @@ export interface Song {
     lyricsPath?: null | string;
     /** Fonte local: a tag tem letra embutida. */
     hasEmbeddedLyrics?: boolean;
+    /** Volume igual entre as músicas (dB e picos). Objeto vazio = a tag foi lida e não tem. */
+    replayGain?: ReplayGainInfo;
+}
+
+export interface ReplayGainInfo {
+    trackGain?: number;
+    albumGain?: number;
+    /** Pico, de 0 a 1 (ou mais, em arquivos que passam do limite). */
+    trackPeak?: number;
+    albumPeak?: number;
 }
 
 /** Resultado do escaneamento de uma pasta local (processo principal). */

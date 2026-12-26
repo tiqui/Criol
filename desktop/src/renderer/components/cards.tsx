@@ -23,9 +23,11 @@ export interface CardProps {
     onMenu?: (at: { x: number; y: number } | HTMLElement) => void;
     /** Capa personalizada (mixes). */
     media?: ReactNode;
+    /** Imagem pronta no lugar da capa (playlist com imagem escolhida). */
+    image?: null | string;
 }
 
-export function Card({ coverId, coverIds, icon, media, onMenu, onPlay, round, seed, subtitle, title, to }: CardProps) {
+export function Card({ coverId, coverIds, icon, image, media, onMenu, onPlay, round, seed, subtitle, title, to }: CardProps) {
     const { t } = useTranslation();
     return (
         <Link
@@ -42,7 +44,7 @@ export function Card({ coverId, coverIds, icon, media, onMenu, onPlay, round, se
             to={to}
         >
             <div className={styles.media}>
-                {media || <Cover coverId={coverId} fallbackIds={coverIds} icon={icon} round={round} seed={seed} size="md" />}
+                {media || <Cover coverId={coverId} fallbackIds={coverIds} icon={icon} round={round} seed={seed} size="md" src={image} />}
                 {onPlay && (
                     <button
                         aria-label={t('actions.play')}

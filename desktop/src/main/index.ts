@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { registerBackground, showWindow, watchClose } from './background';
+import { registerUpdater } from './updater';
 import { migrateLegacyUserData } from './legacy-data';
 import { indexLyricsFolders, readLyricsFile } from './lyrics-folders';
 import {
@@ -177,6 +178,7 @@ function registerIpc() {
     });
 
     ipcMain.handle('app:info', () => ({ platform: process.platform, version: app.getVersion() }));
+    registerUpdater();
     ipcMain.handle('app:openExternal', (_event, url: string) => {
         if (/^https?:\/\//.test(url)) void shell.openExternal(url);
     });
