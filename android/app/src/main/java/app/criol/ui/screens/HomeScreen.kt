@@ -91,6 +91,8 @@ fun HomeScreen(onAddFolder: () -> Unit) {
         lib.albums.filter { it.id in data.favoriteAlbums }.take(20)
     }
 
+    val update = app.criol.ui.components.rememberUpdateNotice()
+
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
             TopBar("Início") {
@@ -98,9 +100,14 @@ fun HomeScreen(onAddFolder: () -> Unit) {
                     ProfileAvatar(32.dp)
                 }
                 IconButton(onClick = { nav.settings() }) {
-                    Icon(Icons.Rounded.Settings, "Configurações", tint = Criol.colors.foreground)
+                    app.criol.ui.components.NoticeDot(update != null) {
+                        Icon(Icons.Rounded.Settings, "Configurações", tint = Criol.colors.foreground)
+                    }
                 }
             }
+        }
+        if (update != null) {
+            item(key = "update") { app.criol.ui.components.UpdateHomeCard(update) { nav.settingsAbout() } }
         }
         item { ScanBanner(showBackground = false) }
 

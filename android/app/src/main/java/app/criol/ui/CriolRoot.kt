@@ -74,6 +74,7 @@ import app.criol.Graph
 import app.criol.ui.player.FullPlayer
 import app.criol.ui.player.MiniPlayer
 import app.criol.ui.screens.AlbumScreen
+import app.criol.ui.screens.EqualizerScreen
 import app.criol.ui.screens.ArtistScreen
 import app.criol.ui.screens.FolderScreen
 import app.criol.ui.screens.GenreScreen
@@ -190,7 +191,11 @@ fun CriolRoot(openPlayerSignal: Int) {
                             screen("search") { SearchScreen() }
                             screen("library") { LibraryScreen() }
                             screen("playlists") { PlaylistsScreen() }
-                            screen("settings") { SettingsScreen(addFolder) }
+                            screen(
+                                "settings?about={about}",
+                                arguments = listOf(navArgument("about") { type = NavType.BoolType; defaultValue = false }),
+                            ) { SettingsScreen(addFolder, openAbout = it.arguments?.getBoolean("about") == true) }
+                            screen("equalizer") { EqualizerScreen() }
                             screen("album/{id}") { AlbumScreen(it.arguments?.getString("id").orEmpty()) }
                             screen("artist/{id}") { ArtistScreen(it.arguments?.getString("id").orEmpty()) }
                             screen("genre/{id}") { GenreScreen(it.arguments?.getString("id").orEmpty()) }
@@ -303,6 +308,8 @@ private class AppNavigator(
     override fun folder(path: String) = go("folder?path=${Uri.encode(path)}")
     override fun playlist(id: String) = go("playlist/$id")
     override fun settings() = go("settings")
+    override fun equalizer() = go("equalizer")
+    override fun settingsAbout() = go("settings?about=true")
     override fun profile() = go("profile")
     override fun recap(month: String) = go("recap/$month")
     override fun recapImage(month: String) = go("recap/$month/image")

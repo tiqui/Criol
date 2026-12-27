@@ -1,6 +1,19 @@
 package app.criol.ui.screens
 
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.material.icons.rounded.HideImage
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import app.criol.data.ImageFiles
+import app.criol.data.PlaylistImages
+import app.criol.ui.components.FileImage
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
@@ -96,6 +109,7 @@ private fun autoSongs(id: String, lib: Library, data: UserData): List<Song> = wh
 fun PlaylistsScreen() {
     val lib by Graph.library.library.collectAsState()
     val data by Graph.userData.data.collectAsState()
+    val images by PlaylistImages.paths.collectAsState()
     val nav = LocalNavigator.current
     val sheets = LocalSheets.current
     var creating by remember { mutableStateOf(false) }
@@ -134,6 +148,7 @@ fun PlaylistsScreen() {
                     subtitle = songCountLabel(songs.size),
                     onClick = { nav.playlist(p.id) },
                     onMore = { sheets.show(Sheet.SongsMenu(p.name, songs)) },
+                    image = images[p.id],
                 )
             }
         }
@@ -179,7 +194,11 @@ private fun IconRow(icon: ImageVector, title: String, subtitle: String, onClick:
 private fun Modifier.combinedClickableCompat(onClick: () -> Unit) = this.combinedClickable(onClick = onClick)
 
 @Composable
-fun Mosaic(arts: List<String?>, size: Dp, corner: Dp = 6.dp) {
+fun Mosaic(arts: List<String?>, size: Dp, corner: Dp = 6.dp, image: String? = null) {
+    if (image != null) {
+        FileImage(image, Modifier.size(size).clip(RoundedCornerShape(corner)))
+        return
+    }
     val list = arts.filterNotNull()
     if (list.size < 4) {
         Artwork(list.firstOrNull(), Modifier.size(size), RoundedCornerShape(corner), Icons.AutoMirrored.Rounded.QueueMusic)
@@ -199,7 +218,14 @@ fun Mosaic(arts: List<String?>, size: Dp, corner: Dp = 6.dp) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun MediaRowMosaic(arts: List<String?>, title: String, subtitle: String, onClick: () -> Unit, onMore: () -> Unit) {
+private fun MediaRowMosaic(
+    arts: List<String?>,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    onMore: () -> Unit,
+    image: String? = null,
+) {
     val colors = Criol.colors
     Row(
         Modifier
@@ -209,7 +235,7 @@ private fun MediaRowMosaic(arts: List<String?>, title: String, subtitle: String,
             .height(68.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Mosaic(arts, 52.dp)
+        Mosaic(arts, 52.dp, image = image)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall, color = colors.foreground, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -248,6 +274,18 @@ fun PlaylistScreen(id: String) {
     val reorder = rememberReorderState(ReorderRowHeight)
     val arts = songs.map { it.albumId }.distinct().take(4).map { lib.artPath(it) }
     val firstColor = songs.firstNotNullOfOrNull { lib.artColor(it.albumId) }
+    val images by PlaylistImages.paths.collectAsState()
+    val image = playlist?.let { images[it.id] }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null && playlist != null) scope.launch {
+            runCatching { PlaylistImages.set(context, playlist.id, uri) }.onFailure {
+                val msg = if (it is ImageFiles.TooLargeException) "Esse GIF é grande demais (máximo de 2 MB)" else "Não foi possível usar essa imagem"
+                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     DetailScaffold(name) {
         item {
@@ -256,7 +294,7 @@ fun PlaylistScreen(id: String) {
                 title = name,
                 color = firstColor,
                 art = {
-                    Box(Modifier.shadow(18.dp, RoundedCornerShape(10.dp))) { Mosaic(arts, 210.dp, 10.dp) }
+                    Box(Modifier.shadow(18.dp, RoundedCornerShape(10.dp))) { Mosaic(arts, 210.dp, 10.dp, image) }
                 },
                 subtitle = {
                     Text(
@@ -282,6 +320,21 @@ fun PlaylistScreen(id: String) {
                                 leadingIcon = { Icon(Icons.AutoMirrored.Rounded.QueueMusic, null) },
                                 onClick = { menuOpen = false; Graph.player.addToQueue(songs) },
                             )
+                            DropdownMenuItem(
+                                text = { Text(if (image != null) "Trocar imagem" else "Escolher imagem") },
+                                leadingIcon = { Icon(Icons.Rounded.Image, null) },
+                                onClick = {
+                                    menuOpen = false
+                                    imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                },
+                            )
+                            if (image != null) {
+                                DropdownMenuItem(
+                                    text = { Text("Remover imagem") },
+                                    leadingIcon = { Icon(Icons.Rounded.HideImage, null) },
+                                    onClick = { menuOpen = false; PlaylistImages.remove(playlist.id) },
+                                )
+                            }
                             DropdownMenuItem(
                                 text = { Text("Renomear") },
                                 leadingIcon = { Icon(Icons.Rounded.Edit, null) },

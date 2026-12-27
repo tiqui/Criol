@@ -35,6 +35,8 @@ class CriolApp : Application() {
         val player = PlayerController(this, library, userData, settings, QueueStore(this), listening, scope)
         val mixes = MixRepository(this, scope, library, userData, listening)
         val recaps = RecapGenerator(scope, listening, profile)
+        app.criol.data.PlaylistImages.init(this)
+        app.criol.update.Updates.init(this, settings.value.updateNotices)
         Graph.init(settings, userData, library, player, listening, profile, mixes, recaps)
         library.init()
         listening.init()

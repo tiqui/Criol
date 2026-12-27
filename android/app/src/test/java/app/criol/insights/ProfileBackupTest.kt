@@ -97,6 +97,25 @@ class ProfileBackupTest {
     }
 
     @Test
+    fun bannerEFotoEmGifVaoEVoltamNoArquivo() {
+        val gif = "GIF89a-anima".toByteArray()
+        val jpeg = byteArrayOf(-1, -40, -1, 1)
+        val raw = ProfileBackup.encode(Profile(), gif, emptyList(), banner = jpeg)
+        assertTrue(raw.contains("data:image/gif;base64,"))
+        assertTrue(raw.contains("data:image/jpeg;base64,"))
+        val parsed = ProfileBackup.parse(raw).profile!!
+        assertArrayEquals(gif, parsed.avatarJpeg)
+        assertArrayEquals(jpeg, parsed.banner)
+
+        // O banner só entra quando o perfil daqui não tem um.
+        val incoming = ProfileBackup.BackupProfile(banner = jpeg)
+        val fills = ProfileBackup.mergeProfile(Profile(), false, incoming, emptyList(), localHasBanner = false)
+        assertArrayEquals(jpeg, fills.banner)
+        assertTrue("banner" in fills.filled)
+        assertNull(ProfileBackup.mergeProfile(Profile(), false, incoming, emptyList(), localHasBanner = true).banner)
+    }
+
+    @Test
     fun arquivoIdaEVoltaELeituraDoDesktopEDoHistoricoAntigo() {
         val entries = listOf(listen("a", "So What", ms(2026, 10, 10, 8)))
         val recap = buildMonthlyRecap(entries, "2026-10")

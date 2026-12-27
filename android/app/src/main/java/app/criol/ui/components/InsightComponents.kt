@@ -303,9 +303,7 @@ fun ProfileAvatar(size: Dp, modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center,
     ) {
         if (path != null) {
-            val context = LocalContext.current
-            val request = remember(path) { ImageRequest.Builder(context).data(File(path)).crossfade(true).build() }
-            AsyncImage(request, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            FileImage(path, Modifier.fillMaxSize())
         } else if (initial.isNotEmpty()) {
             Text(initial, color = Color.White, fontWeight = FontWeight.Black, fontSize = (size.value * 0.42f).sp)
         } else {

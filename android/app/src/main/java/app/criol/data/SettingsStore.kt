@@ -16,7 +16,7 @@ data class Settings(
     val themeId: String = "default-dark",
     /** Cor de destaque personalizada (ARGB). null = cor do tema. */
     val accent: Int? = null,
-    /** Interface clara de dia e escura à noite, mudando aos poucos (ver Daylight). */
+    /** Interface clara das 6h às 18h e escura à noite (ver Daylight). */
     val themeFollowsDay: Boolean = false,
     val dynamicPlayerBackground: Boolean = true,
     val playerBlur: Boolean = true,
@@ -47,6 +47,29 @@ data class Settings(
     val recordHistory: Boolean = true,
     /** Já pedimos a permissão de ler músicas (leitura rápida)? Para não insistir. */
     val mediaPermissionAsked: Boolean = false,
+    // Atualizações
+    /** Avisar de versão nova (saudação do Início e bolinha em Configurações > Sobre). */
+    val updateNotices: Boolean = true,
+    // Som (mesmas opções do desktop)
+    /** Volume igual entre as músicas: "off", "track" ou "album". */
+    val replayGainMode: String = "off",
+    /** dB somados ao ganho das tags. */
+    val replayGainPreamp: Int = 0,
+    /** dB das músicas sem tag. */
+    val replayGainFallback: Int = 0,
+    /** O ganho nunca passa do pico da música. */
+    val replayGainClip: Boolean = true,
+    /** Transição suave: a próxima música entra enquanto a atual some. */
+    val crossfadeEnabled: Boolean = false,
+    val crossfadeSeconds: Int = 6,
+    /** "equalPower" ou "linear". */
+    val crossfadeCurve: String = "equalPower",
+    /** Faixas seguidas do mesmo álbum tocam emendadas. */
+    val crossfadeSkipAlbums: Boolean = true,
+    val eqEnabled: Boolean = false,
+    /** Ganho de cada faixa do equalizador em dB (Equalizer.FREQUENCIES). */
+    val eqBands: List<Float> = List(10) { 0f },
+    val eqPreamp: Float = 0f,
 )
 
 class SettingsStore(context: Context) {

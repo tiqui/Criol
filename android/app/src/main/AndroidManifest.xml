@@ -4,6 +4,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Só para procurar e baixar versões novas do app no GitHub (dá para desligar o aviso). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Leitura rápida: tags pelo índice de músicas do Android (opcional; sem ela, lê arquivo por arquivo). -->
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission
@@ -76,7 +79,7 @@
             android:authorities="${applicationId}.widgetart"
             android:exported="true" />
 
-        <!-- Imagem do resumo mensal enviada para outros apps: só a pasta share/ do cache. -->
+        <!-- Imagem do resumo mensal enviada para outros apps e instalador de atualização: só share/ e updates/ do cache. -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.share"

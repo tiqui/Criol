@@ -74,6 +74,9 @@ interface Navigator {
     fun folder(path: String)
     fun playlist(id: String)
     fun settings()
+    fun equalizer()
+    /** Configurações já no Sobre (atualização). */
+    fun settingsAbout()
     fun profile()
     fun recap(month: String)
     fun recapImage(month: String)

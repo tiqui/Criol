@@ -4,7 +4,6 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.os.Bundle
 import androidx.annotation.OptIn
-import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -24,18 +23,14 @@ import com.google.common.util.concurrent.ListenableFuture
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
     private val hints = ShuffleHints()
+    private var sound: SoundController? = null
 
     @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
-        val player = ExoPlayer.Builder(this)
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(C.USAGE_MEDIA)
-                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-                    .build(),
-                true,
-            )
+        val renderers = criolRenderersFactory(this)
+        val player = ExoPlayer.Builder(this, renderers)
+            .setAudioAttributes(MUSIC_ATTRIBUTES, true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
@@ -112,6 +107,7 @@ class PlaybackService : MediaSessionService() {
             .build()
 
         WidgetController.attach(this, player)
+        sound = SoundController(this, player, renderers)
     }
 
     @OptIn(UnstableApi::class)
@@ -137,6 +133,8 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        sound?.release()
+        sound = null
         WidgetController.detach()
         session?.run {
             player.release()

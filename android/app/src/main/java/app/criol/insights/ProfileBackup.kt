@@ -45,6 +45,8 @@ object ProfileBackup {
         val avatarJpeg: ByteArray? = null,
         val createdAt: Long? = null,
         val pinnedBadge: String? = null,
+        /** Banner do perfil (JPEG ou GIF). */
+        val banner: ByteArray? = null,
     )
 
     data class Parsed(
@@ -57,7 +59,7 @@ object ProfileBackup {
     /** Arquivo com tudo do perfil, para guardar ou levar para outro aparelho. */
     suspend fun export(listening: ListeningStore, profile: ProfileStore): String = withContext(Dispatchers.Default) {
         listening.loaded.first { it }
-        encode(profile.value, profile.avatarJpeg(), listening.entries.value)
+        encode(profile.value, profile.avatarJpeg(), listening.entries.value, banner = profile.bannerBytes())
     }
 
     /** Junta um backup (ou histórico antigo) ao que já existe, sem apagar nada. */
@@ -66,13 +68,14 @@ object ProfileBackup {
         listening.loaded.first { it }
         library.loaded.first { it }
         val history = listening.merge(withContext(Dispatchers.Default) { relink(parsed.history, library.current.songs) })
-        val merge = mergeProfile(profile.value, profile.avatarPath() != null, parsed.profile, parsed.seenRecaps)
+        val merge = mergeProfile(profile.value, profile.avatarPath() != null, parsed.profile, parsed.seenRecaps, profile.bannerPath() != null)
         val touched = (history.fresh + history.updated).mapTo(HashSet()) { monthKey(it.playedAt) }
         val (recaps, recapChanges) = withContext(Dispatchers.Default) {
             mergeRecaps(merge.profile.recaps, parsed.recaps, listening.entries.value, touched)
         }
         profile.replace(merge.profile.copy(recaps = recaps))
         merge.avatarJpeg?.let { profile.setAvatarJpeg(it) }
+        merge.banner?.let { profile.setBannerBytes(it) }
         return Summary(history.fresh.size, history.updated.size, merge.filled, recapChanges, parsed.history.size)
     }
 
@@ -80,7 +83,13 @@ object ProfileBackup {
     // Arquivo
     // ------------------------------------------------------------------
 
-    fun encode(profile: Profile, avatarJpeg: ByteArray?, history: List<ListenEntry>, now: Long = System.currentTimeMillis()): String {
+    fun encode(
+        profile: Profile,
+        avatarJpeg: ByteArray?,
+        history: List<ListenEntry>,
+        now: Long = System.currentTimeMillis(),
+        banner: ByteArray? = null,
+    ): String {
         val root = buildJsonObject {
             put("format", FORMAT)
             put("version", VERSION)
@@ -90,7 +99,8 @@ object ProfileBackup {
                 put("displayName", profile.displayName)
                 put("bio", profile.bio)
                 put("accent", "#%06x".format(profile.accent and 0xFFFFFF))
-                avatarJpeg?.let { put("avatar", "data:image/jpeg;base64," + java.util.Base64.getEncoder().encodeToString(it)) }
+                avatarJpeg?.let { put("avatar", dataUrl(it)) }
+                banner?.let { put("banner", dataUrl(it)) }
                 put("createdAt", profile.createdAt)
                 profile.pinnedBadge?.let { put("pinnedBadge", it) }
             }
@@ -115,6 +125,7 @@ object ProfileBackup {
                 bio = p.str("bio").orEmpty(),
                 accent = p.str("accent")?.let(::parseHex),
                 avatarJpeg = p.str("avatar")?.let(::decodeDataUrl),
+                banner = p.str("banner")?.takeIf { it.startsWith("data:image/") }?.let(::decodeDataUrl),
                 createdAt = p.long("createdAt"),
                 pinnedBadge = p.str("pinnedBadge"),
             )
@@ -130,6 +141,12 @@ object ProfileBackup {
 
     private fun parseHex(value: String): Int? =
         value.removePrefix("#").takeIf { it.length == 6 }?.toLongOrNull(16)?.let { (0xFF000000 or it).toInt() }
+
+    /** "GIF8" no começo = GIF; o resto o app guarda como JPEG. */
+    fun isGif(bytes: ByteArray): Boolean = app.criol.data.ImageFiles.isGif(bytes)
+
+    private fun dataUrl(bytes: ByteArray): String =
+        "data:image/${if (isGif(bytes)) "gif" else "jpeg"};base64," + java.util.Base64.getEncoder().encodeToString(bytes)
 
     private fun decodeDataUrl(value: String): ByteArray? = runCatching {
         java.util.Base64.getDecoder().decode(value.substringAfter("base64,", ""))
@@ -267,16 +284,25 @@ object ProfileBackup {
         val avatarJpeg: ByteArray?,
         /** O que foi acrescentado ("nome", "bio", "foto"...). */
         val filled: List<String>,
+        /** Banner do arquivo, quando o perfil daqui não tem banner. */
+        val banner: ByteArray? = null,
     )
 
     /**
      * Junta o perfil do arquivo ao daqui: o que já está preenchido fica; só entra o que estiver
      * vazio. A cor só vem do arquivo quando o perfil daqui ainda está em branco.
      */
-    fun mergeProfile(local: Profile, localHasAvatar: Boolean, incoming: BackupProfile?, seen: List<String>): ProfileMerge {
+    fun mergeProfile(
+        local: Profile,
+        localHasAvatar: Boolean,
+        incoming: BackupProfile?,
+        seen: List<String>,
+        localHasBanner: Boolean = false,
+    ): ProfileMerge {
         var p = local.copy(seenRecaps = local.seenRecaps + seen)
         val filled = ArrayList<String>()
         var avatar: ByteArray? = null
+        var banner: ByteArray? = null
         if (incoming != null) {
             val blank = local.displayName.isBlank() && local.bio.isBlank() && !localHasAvatar
             if (local.displayName.isBlank() && incoming.displayName.isNotBlank()) {
@@ -288,6 +314,9 @@ object ProfileBackup {
             if (!localHasAvatar && incoming.avatarJpeg != null) {
                 avatar = incoming.avatarJpeg; filled += "foto"
             }
+            if (!localHasBanner && incoming.banner != null) {
+                banner = incoming.banner; filled += "banner"
+            }
             if (blank && incoming.accent != null && incoming.accent != local.accent) {
                 p = p.copy(accent = incoming.accent); filled += "cor"
             }
@@ -296,7 +325,7 @@ object ProfileBackup {
             }
             incoming.createdAt?.takeIf { it in 1 until p.createdAt }?.let { p = p.copy(createdAt = it) }
         }
-        return ProfileMerge(p, avatar, filled)
+        return ProfileMerge(p, avatar, filled, banner)
     }
 
     /**

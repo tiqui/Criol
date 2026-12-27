@@ -62,7 +62,15 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import app.criol.Graph
+import app.criol.update.Updates
+import kotlinx.coroutines.flow.first
 import app.criol.data.ScanState
 import app.criol.data.songCountLabel
 import app.criol.playback.AutoDj
@@ -83,19 +91,28 @@ fun folderLabel(uri: String): String = runCatching {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SettingsScreen(onAddFolder: () -> Unit) {
+fun SettingsScreen(onAddFolder: () -> Unit, openAbout: Boolean = false) {
     val settings by Graph.settings.settings.collectAsState()
     val scan by Graph.library.scanState.collectAsState()
     val lib by Graph.library.library.collectAsState()
     val nav = LocalNavigator.current
     val colors = Criol.colors
+    val context = androidx.compose.ui.platform.LocalContext.current
     val lyricsPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) Graph.library.addLyricsFolder(uri)
     }
 
+    val listState = rememberLazyListState()
+    // Vindo do aviso de atualização: desce até o Sobre (os 3 últimos itens da lista).
+    LaunchedEffect(openAbout) {
+        if (!openAbout) return@LaunchedEffect
+        val total = snapshotFlow { listState.layoutInfo.totalItemsCount }.first { it > 0 }
+        listState.animateScrollToItem((total - ABOUT_ITEMS).coerceAtLeast(0))
+    }
+
     Column(Modifier.fillMaxSize()) {
         TopBar("Configurações", onBack = { nav.back() })
-        LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
+        LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 32.dp)) {
             // ---------------- Biblioteca ----------------
             item { GroupTitle("Biblioteca") }
             item {
@@ -230,7 +247,7 @@ fun SettingsScreen(onAddFolder: () -> Unit) {
             item {
                 SwitchRow(
                     "Seguir o dia",
-                    "Clara de manhã, vai escurecendo à tarde até ficar escura à noite. O tema escolhido acima é uma das pontas.",
+                    "Claro das 6h às 18h e escuro à noite. O tema escolhido acima vale para o período dele (um tema escuro é o da noite).",
                     settings.themeFollowsDay,
                 ) { Graph.settings.update { s -> s.copy(themeFollowsDay = it) } }
             }
@@ -307,6 +324,76 @@ fun SettingsScreen(onAddFolder: () -> Unit) {
                 }
             }
 
+            // ---------------- Som ----------------
+            item { GroupTitle("Som") }
+            item {
+                TextChoiceRow(
+                    "Volume igual entre as músicas",
+                    settings.replayGainMode,
+                    listOf("off" to "Desligado", "track" to "Por música", "album" to "Por álbum"),
+                ) { Graph.settings.update { s -> s.copy(replayGainMode = it) } }
+            }
+            if (settings.replayGainMode != "off") {
+                item {
+                    Text(
+                        "Usa o ReplayGain gravado nas tags. No celular ele só abaixa o volume das músicas mais altas, nunca aumenta.",
+                        color = colors.foregroundMuted,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                    )
+                }
+                item {
+                    ChoiceRow(
+                        "Ajuste",
+                        settings.replayGainPreamp,
+                        listOf(-6 to "−6 dB", -3 to "−3 dB", 0 to "0 dB", 3 to "+3 dB", 6 to "+6 dB"),
+                    ) { Graph.settings.update { s -> s.copy(replayGainPreamp = it) } }
+                }
+                item {
+                    ChoiceRow(
+                        "Músicas sem a tag",
+                        settings.replayGainFallback,
+                        listOf(0 to "0 dB", -3 to "−3 dB", -6 to "−6 dB", -9 to "−9 dB"),
+                    ) { Graph.settings.update { s -> s.copy(replayGainFallback = it) } }
+                }
+                item {
+                    SwitchRow("Evitar distorção", "Não deixa o ajuste passar do pico da música.", settings.replayGainClip) {
+                        Graph.settings.update { s -> s.copy(replayGainClip = it) }
+                    }
+                }
+            }
+            item {
+                SwitchRow(
+                    "Transição suave",
+                    "A próxima música começa enquanto a atual vai sumindo.",
+                    settings.crossfadeEnabled,
+                ) { Graph.settings.update { s -> s.copy(crossfadeEnabled = it) } }
+            }
+            if (settings.crossfadeEnabled) {
+                item {
+                    SliderRow("Duração (segundos)", settings.crossfadeSeconds.coerceIn(1, 12), 1..12) {
+                        Graph.settings.update { s -> s.copy(crossfadeSeconds = it) }
+                    }
+                }
+                item {
+                    TextChoiceRow("Curva", settings.crossfadeCurve, listOf("equalPower" to "Suave", "linear" to "Linear")) {
+                        Graph.settings.update { s -> s.copy(crossfadeCurve = it) }
+                    }
+                }
+                item {
+                    SwitchRow(
+                        "Emendar faixas do mesmo álbum",
+                        "Sem transição entre faixas seguidas do mesmo álbum, para não cortar discos ao vivo e emendados.",
+                        settings.crossfadeSkipAlbums,
+                    ) { Graph.settings.update { s -> s.copy(crossfadeSkipAlbums = it) } }
+                }
+            }
+            item {
+                val eq = app.criol.playback.Equalizer
+                val name = eq.matchPreset(eq.normalize(settings.eqBands))?.name ?: "Personalizado"
+                ActionRow("Equalizador", if (settings.eqEnabled) "Ligado: $name" else "Desligado") { nav.equalizer() }
+            }
+
             // ---------------- Auto DJ ----------------
             item { GroupTitle("Auto DJ") }
             item {
@@ -374,23 +461,128 @@ fun SettingsScreen(onAddFolder: () -> Unit) {
                 }
             }
 
-            // ---------------- Sobre ----------------
+            // ---------------- Sobre ---------------- (ABOUT_ITEMS itens)
             item { GroupTitle("Sobre") }
+            item { AboutBlock() }
             item {
-                Column(Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) {
-                    val context = androidx.compose.ui.platform.LocalContext.current
-                    val version = remember {
-                        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
-                    }
-                    Text("Criol $version".trim(), color = colors.foreground, style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(4.dp))
+                SwitchRow(
+                    "Avisar quando houver versão nova",
+                    "Procura no GitHub de vez em quando e avisa no Início. Desligado, só procura quando você pede.",
+                    settings.updateNotices,
+                ) { on ->
+                    Graph.settings.update { s -> s.copy(updateNotices = on) }
+                    if (on) Updates.check(context)
+                }
+            }
+        }
+    }
+}
+
+private const val ABOUT_ITEMS = 3
+
+/** Versão instalada e, se houver, a versão nova com o que mudou e o botão Atualizar. */
+@Composable
+private fun AboutBlock() {
+    val colors = Criol.colors
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val available by Updates.available.collectAsState()
+    val status by Updates.status.collectAsState()
+    val download by Updates.download.collectAsState()
+    val release = available.firstOrNull()
+    Column(Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) {
+        Text("Criol ${Updates.current}", color = colors.foreground, style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Player de música para as pastas do seu celular, sem servidor.",
+            color = colors.foregroundMuted,
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Spacer(Modifier.height(12.dp))
+        if (release != null) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(colors.primary.copy(alpha = 0.12f))
+                    .border(1.dp, colors.primary.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+                    .padding(14.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(colors.primary))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Versão ${release.version} disponível", color = colors.foreground, style = MaterialTheme.typography.titleSmall)
+                }
+                if (available.size > 1) {
                     Text(
-                        "Player de música para as pastas do seu celular, sem servidor.",
+                        "Você está ${available.size} versões atrás.",
                         color = colors.foregroundMuted,
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
+                Spacer(Modifier.height(10.dp))
+                Text("O que muda", color = colors.foreground, style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.height(4.dp))
+                // Notas de todas as versões que faltam, da mais nova para a mais velha.
+                val notes = remember(available) {
+                    available.joinToString("\n\n") { r ->
+                        val body = Updates.plainNotes(r.notes).ifBlank { "Sem notas." }
+                        if (available.size > 1) "${r.version}\n$body" else body
+                    }
+                }
+                Text(
+                    notes,
+                    color = colors.foreground.copy(alpha = 0.85f),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()),
+                )
+                Spacer(Modifier.height(12.dp))
+                when (val d = download) {
+                    is Updates.Download.Running -> {
+                        Text(
+                            "Baixando… ${(d.progress * 100).roundToInt()}%",
+                            color = colors.foregroundMuted,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        androidx.compose.material3.LinearProgressIndicator(
+                            progress = { d.progress },
+                            color = colors.primary,
+                            trackColor = colors.primary.copy(alpha = 0.2f),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    else -> {
+                        if (d is Updates.Download.Failed) {
+                            Text(d.message, color = colors.foregroundMuted, style = MaterialTheme.typography.bodySmall)
+                            Spacer(Modifier.height(6.dp))
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            PrimaryButton(if (release.apkUrl != null) "Atualizar" else "Abrir a página") {
+                                Updates.install(context, release)
+                            }
+                            androidx.compose.material3.TextButton(onClick = { Updates.openPage(context, release.page) }) {
+                                Text("Ver no GitHub", color = colors.primary)
+                            }
+                        }
+                    }
+                }
             }
+            Spacer(Modifier.height(4.dp))
+        } else {
+            val text = when (val s = status) {
+                Updates.Status.Checking -> "Procurando…"
+                is Updates.Status.Failed -> s.message
+                is Updates.Status.Done -> "Você está na versão mais nova."
+                Updates.Status.Idle -> null
+            }
+            if (text != null) Text(text, color = colors.foregroundMuted, style = MaterialTheme.typography.bodySmall)
+        }
+        if (release == null) {
+            OutlinedButton(
+                onClick = { Updates.check(context) },
+                enabled = status != Updates.Status.Checking,
+                modifier = Modifier.padding(top = 6.dp),
+            ) { Text("Procurar atualização") }
         }
     }
 }

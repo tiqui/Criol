@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.net.Uri
+import app.criol.data.ImageFiles
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -32,11 +33,16 @@ data class Profile(
     val accent: Int = ProfileAccents.first(),
     /** Nome do arquivo da foto em filesDir (muda a cada troca para não pegar cache antigo). */
     val avatarFile: String? = null,
+    /** Nome do arquivo do banner em filesDir (JPEG ou GIF). */
+    val bannerFile: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val pinnedBadge: String? = null,
     val recaps: Map<String, MonthlyRecap> = emptyMap(),
     val seenRecaps: Set<String> = emptySet(),
 )
+
+const val MAX_AVATAR_GIF = 2 * 1024 * 1024
+const val MAX_BANNER_GIF = 4 * 1024 * 1024
 
 /** Perfil do usuário e resumos mensais já gerados. Salvo em `profile.json`. */
 @OptIn(FlowPreview::class)
@@ -82,8 +88,15 @@ class ProfileStore(private val context: Context, scope: CoroutineScope) {
         if (month in it.seenRecaps) it else it.copy(seenRecaps = it.seenRecaps + month)
     }
 
-    /** Recorta a imagem no centro, reduz para 512×512 e salva como foto do perfil. */
+    /**
+     * Recorta a imagem no centro, reduz para 512×512 e salva como foto do perfil. GIF é guardado
+     * como veio, para continuar animado (até 2 MB).
+     */
     suspend fun setAvatar(uri: Uri) = withContext(Dispatchers.IO) {
+        if (ImageFiles.isGif(context, uri)) {
+            val bytes = ImageFiles.readLimited(context, uri, MAX_AVATAR_GIF)
+            return@withContext setAvatarJpeg(bytes)
+        }
         val source = ImageDecoder.createSource(context.contentResolver, uri)
         val bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
@@ -106,9 +119,9 @@ class ProfileStore(private val context: Context, scope: CoroutineScope) {
     /** Foto atual em JPEG (para o backup), ou null. */
     fun avatarJpeg(): ByteArray? = avatarPath()?.let { runCatching { File(it).readBytes() }.getOrNull() }
 
-    /** Foto vinda de um backup (já recortada em 512×512 por quem exportou). */
+    /** Foto vinda de um backup (já recortada em 512×512 por quem exportou) ou GIF escolhido. */
     suspend fun setAvatarJpeg(bytes: ByteArray) = withContext(Dispatchers.IO) {
-        val name = "avatar_${System.currentTimeMillis()}.jpg"
+        val name = "avatar_${System.currentTimeMillis()}.${if (ImageFiles.isGif(bytes)) "gif" else "jpg"}"
         File(context.filesDir, name).writeBytes(bytes)
         val old = value.avatarFile
         _profile.update { it.copy(avatarFile = name) }
@@ -116,7 +129,46 @@ class ProfileStore(private val context: Context, scope: CoroutineScope) {
     }
 
     /** Troca o perfil inteiro (perfil já juntado com um backup). A foto continua a de [avatarFile]. */
-    fun replace(p: Profile) = _profile.update { p.copy(avatarFile = it.avatarFile) }
+    fun replace(p: Profile) = _profile.update { p.copy(avatarFile = it.avatarFile, bannerFile = it.bannerFile) }
+
+    fun bannerPath(p: Profile = value): String? =
+        p.bannerFile?.let { File(context.filesDir, it) }?.takeIf { it.exists() }?.path
+
+    fun bannerBytes(): ByteArray? = bannerPath()?.let { runCatching { File(it).readBytes() }.getOrNull() }
+
+    /** Banner largo (3:1, até 1500 px). GIF é guardado como veio, para continuar animado (até 4 MB). */
+    suspend fun setBanner(uri: Uri) = withContext(Dispatchers.IO) {
+        if (ImageFiles.isGif(context, uri)) return@withContext setBannerBytes(ImageFiles.readLimited(context, uri, MAX_BANNER_GIF))
+        val source = ImageDecoder.createSource(context.contentResolver, uri)
+        val bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            if (info.size.width > 3000) {
+                val scale = 3000f / info.size.width
+                decoder.setTargetSize(3000, (info.size.height * scale).toInt())
+            }
+        }
+        // Corta no centro para 3:1 e reduz para no máximo 1500×500.
+        val h = minOf(bitmap.height, bitmap.width / 3).coerceAtLeast(1)
+        val w = minOf(bitmap.width, h * 3)
+        val crop = Bitmap.createBitmap(bitmap, (bitmap.width - w) / 2, (bitmap.height - h) / 2, w, h)
+        val out = if (w > 1500) Bitmap.createScaledBitmap(crop, 1500, (h * 1500f / w).toInt().coerceAtLeast(1), true) else crop
+        val bytes = java.io.ByteArrayOutputStream().also { out.compress(Bitmap.CompressFormat.JPEG, 85, it) }.toByteArray()
+        setBannerBytes(bytes)
+    }
+
+    suspend fun setBannerBytes(bytes: ByteArray) = withContext(Dispatchers.IO) {
+        val name = "banner_${System.currentTimeMillis()}.${if (ImageFiles.isGif(bytes)) "gif" else "jpg"}"
+        File(context.filesDir, name).writeBytes(bytes)
+        val old = value.bannerFile
+        _profile.update { it.copy(bannerFile = name) }
+        if (old != null && old != name) File(context.filesDir, old).delete()
+    }
+
+    fun removeBanner() {
+        val old = value.bannerFile ?: return
+        _profile.update { it.copy(bannerFile = null) }
+        File(context.filesDir, old).delete()
+    }
 
     fun removeAvatar() {
         val old = value.avatarFile ?: return

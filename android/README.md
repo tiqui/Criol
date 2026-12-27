@@ -35,7 +35,7 @@ Abra o app e toque em **Adicionar pasta**, depois escolha a pasta onde estão su
   — casadas pelo nome do arquivo, "Artista - Título" ou título —, ou embutidas nas tags de
   MP3, FLAC, OGG/Opus e M4A). Toque numa linha para pular até ela.
 - Favoritos, avaliação de 0 a 5 estrelas, contagem de reproduções.
-- Playlists (criar, renomear, excluir, reordenar) e playlists automáticas.
+- Playlists (criar, renomear, excluir, reordenar, imagem própria, que pode ser GIF) e playlists automáticas.
 - Timer de sono, velocidade de reprodução, notificação com controles, tela de bloqueio,
   fones Bluetooth e pausa ao desconectar o fone.
 - A fila e a posição são restauradas ao abrir o app.
@@ -45,13 +45,19 @@ Abra o app e toque em **Adicionar pasta**, depois escolha a pasta onde estão su
   nas faixas e o que você costuma ouvir na mesma sessão; evita repetir artista em sequência e
   versões ao vivo/remaster da mesma música. Dá para parar o rádio pela fila.
 - Widgets 3×1, 3×3 e 4×4 com as cores do tema do app; o 3×3 e o 4×4 têm a capa desfocada de fundo, barra de progresso e tempos. Funcionam mesmo com o app fechado.
-- 16 temas e cor de destaque personalizável.
+- 16 temas e cor de destaque personalizável. **Seguir o dia**: claro das 6h às 18h, escuro à noite.
+- **Som** (Configurações): volume igual entre as músicas (ReplayGain das tags, por música ou por
+  álbum; no celular só abaixa), transição suave de 1 a 12 s (curva suave ou linear, opção de emendar
+  faixas do mesmo álbum) e equalizador de 10 faixas com 12 predefinições.
+- **Atualizações**: o app procura versões novas nas releases do GitHub (tag `android-vX.Y` com o
+  `.apk` anexado), avisa no Início e em Configurações > Sobre mostra o que muda e baixa e instala.
+  O aviso pode ser desligado. É a única coisa que usa a internet.
 - **Feito para você** (no Início): a **daylist**, que muda a cada período do dia (manhã, tarde, noite,
   madrugada) e leva no título os seus gêneros, o dia da semana e o período; mais **No Repeat**,
   **De volta pro repeat**, **Mix da Manhã/Tarde/Noite**, **Radar de descobertas** e mixes por gênero.
   Sem histórico ainda, elas usam as contagens de reprodução e a biblioteca. Dá para gerar de novo
   e salvar qualquer mix como playlist.
-- **Perfil** (toque no avatar no Início): nome, bio, foto e cor; minutos ouvidos, reproduções,
+- **Perfil** (toque no avatar no Início): nome, bio, foto e banner (os dois aceitam GIF) e cor; minutos ouvidos, reproduções,
   sequência de dias; DNA musical (Coruja, Explorador, Fiel...); relógio musical por hora e dia da
   semana; top artistas, músicas e gêneros (4 semanas, 6 meses ou sempre); conquistas (dá para fixar
   uma no perfil); ouvidas recentemente; exportar, importar e apagar o histórico.
@@ -79,7 +85,7 @@ Tudo fica no armazenamento interno do app:
   mudança grava só a linha que mudou;
 - `library.bin` (cache das tags), `queue.json` (fila; a posição fica nas preferências do app),
   a pasta `art/` (capas), `profile.json` (perfil e resumos mensais), `mixes.json` (mixes geradas)
-  e a foto do perfil.
+  a foto e o banner do perfil e a pasta `playlist_images/` (imagens das playlists).
 
 Ao atualizar de uma versão antiga, `userdata.json` e os arquivos de `listening/` são importados
 para o banco uma vez; o original fica como `userdata.json.migrated` e em `listening/backup/`.

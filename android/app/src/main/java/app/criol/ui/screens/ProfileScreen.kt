@@ -100,6 +100,7 @@ import app.criol.ui.components.BarStrip
 import app.criol.ui.components.InsightCard
 import app.criol.ui.components.Meter
 import app.criol.ui.components.Pill
+import app.criol.ui.components.FileImage
 import app.criol.ui.components.ProfileAvatar
 import app.criol.ui.components.SectionHeader
 import app.criol.ui.components.icon
@@ -180,30 +181,57 @@ private fun ProfileHero(data: ProfileData?, onEdit: () -> Unit) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
             runCatching { Graph.profile.setAvatar(uri) }
-                .onFailure { Toast.makeText(context, "Não foi possível usar essa imagem", Toast.LENGTH_SHORT).show() }
+                .onFailure { Toast.makeText(context, imageError(it), Toast.LENGTH_SHORT).show() }
         }
     }
+    val banner = Graph.profile.bannerPath(profile)
     val pinned = data?.achievements?.firstOrNull { it.kind.name == profile.pinnedBadge && it.unlocked }
     val since = data?.summary?.firstListenAt ?: profile.createdAt
     val sinceText = Instant.ofEpochMilli(since).atZone(ZoneId.systemDefault())
         .format(DateTimeFormatter.ofPattern("MMMM 'de' yyyy", ptBR))
 
+    Box(Modifier.fillMaxWidth()) {
+    if (banner != null) {
+        // Banner no topo, sumindo no fundo da página embaixo da foto.
+        Box(Modifier.fillMaxWidth()) {
+            Column {
+                Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+                Spacer(Modifier.height(BANNER_HEIGHT))
+            }
+            FileImage(banner, Modifier.matchParentSize())
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0f to Color.Black.copy(alpha = 0.35f),
+                            0.3f to Color.Transparent,
+                            0.7f to Color.Transparent,
+                            1f to colors.background,
+                        ),
+                    ),
+            )
+        }
+    }
     Column(
         Modifier
             .fillMaxWidth()
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        accent.copy(alpha = 0.65f).compositeOver(colors.background),
-                        accent.copy(alpha = 0.18f).compositeOver(colors.background),
-                        colors.background,
+            .then(
+                if (banner != null) Modifier
+                else Modifier.background(
+                    Brush.verticalGradient(
+                        listOf(
+                            accent.copy(alpha = 0.65f).compositeOver(colors.background),
+                            accent.copy(alpha = 0.18f).compositeOver(colors.background),
+                            colors.background,
+                        ),
                     ),
                 ),
             )
             .padding(horizontal = 20.dp),
     ) {
         Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
-        Spacer(Modifier.height(64.dp))
+        Spacer(Modifier.height(if (banner != null) BANNER_HEIGHT - 60.dp else 64.dp))
         Box(Modifier.clickable { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
             ProfileAvatar(120.dp)
             Box(
@@ -246,6 +274,14 @@ private fun ProfileHero(data: ProfileData?, onEdit: () -> Unit) {
         }
         Spacer(Modifier.height(8.dp))
     }
+    }
+}
+
+private val BANNER_HEIGHT = 170.dp
+
+private fun imageError(e: Throwable): String = when (e) {
+    is app.criol.data.ImageFiles.TooLargeException -> "Esse GIF é grande demais (máximo de ${e.max / (1024 * 1024)} MB)"
+    else -> "Não foi possível usar essa imagem"
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -257,6 +293,16 @@ private fun EditProfileDialog(onDismiss: () -> Unit) {
     var bio by remember { mutableStateOf(profile.bio) }
     var accent by remember { mutableStateOf(profile.accent) }
     val hasAvatar = Graph.profile.avatarPath(profile) != null
+    val current by Graph.profile.profile.collectAsState()
+    val hasBanner = Graph.profile.bannerPath(current) != null
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val bannerPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch {
+            runCatching { Graph.profile.setBanner(uri) }
+                .onFailure { Toast.makeText(context, imageError(it), Toast.LENGTH_SHORT).show() }
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -298,8 +344,20 @@ private fun EditProfileDialog(onDismiss: () -> Unit) {
                         }
                     }
                 }
+                Spacer(Modifier.height(14.dp))
+                Text("Banner", style = MaterialTheme.typography.titleSmall, color = colors.foreground)
+                Text(
+                    "Imagem larga no topo do perfil. Pode ser GIF (até 4 MB); a foto também aceita GIF (até 2 MB).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.foregroundMuted,
+                )
+                Row {
+                    TextButton(onClick = { bannerPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
+                        Text(if (hasBanner) "Trocar banner" else "Escolher banner")
+                    }
+                    if (hasBanner) TextButton(onClick = { Graph.profile.removeBanner() }) { Text("Remover banner") }
+                }
                 if (hasAvatar) {
-                    Spacer(Modifier.height(6.dp))
                     TextButton(onClick = { Graph.profile.removeAvatar() }) { Text("Remover foto") }
                 }
             }

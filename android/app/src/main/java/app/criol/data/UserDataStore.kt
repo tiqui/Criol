@@ -91,7 +91,7 @@ class UserDataStore(context: Context, scope: CoroutineScope) {
 
     fun deletePlaylist(id: String) = change({ it.copy(playlists = it.playlists.filterNot { p -> p.id == id }) }) {
         savePlaylists(it.playlists, emptySet())
-    }
+    }.also { PlaylistImages.remove(id) }
 
     fun addToPlaylist(id: String, songIds: List<String>) =
         editPlaylist(id) { it.copy(songIds = it.songIds + songIds) }
