@@ -107,3 +107,19 @@
     gap: 8px;
     justify-content: flex-end;
 }
+
+.folderList {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.folderList .folder > span {
+    flex: 1;
+}
+
+.folderListTitle {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--fg);
+}

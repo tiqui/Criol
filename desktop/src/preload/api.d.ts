@@ -1,4 +1,4 @@
-import type { CloseAction, PlayerCommand, TrayCommand, TrayState } from '../shared/desktop';
+import type { CloseAction, PerformancePrefs, PerformanceState, PlayerCommand, TrayCommand, TrayState } from '../shared/desktop';
 import type { LyricsIndexEntry } from '../shared/lyrics/folder-match';
 import type { InstallInfo } from '../shared/updates';
 import type { LocalScanResult, ScanProgress } from '../shared/types';
@@ -8,8 +8,9 @@ export interface CriolDesktopApi {
     platform: string;
     appInfo: () => Promise<{ platform: string; version: string }>;
     pickFolder: (title?: string) => Promise<null | string>;
-    loadLocal: (sourceId: string, root: string) => Promise<LocalScanResult | null>;
-    scanLocal: (sourceId: string, root: string) => Promise<LocalScanResult>;
+    /** roots: pasta principal primeiro, depois as extras. */
+    loadLocal: (sourceId: string, roots: string[]) => Promise<LocalScanResult | null>;
+    scanLocal: (sourceId: string, roots: string[]) => Promise<LocalScanResult>;
     removeLocal: (sourceId: string) => Promise<void>;
     onLocalProgress: (callback: (sourceId: string, progress: ScanProgress) => void) => () => void;
     localEmbeddedLyrics: (sourceId: string, songId: string) => Promise<null | string>;
@@ -31,6 +32,13 @@ export interface CriolDesktopApi {
     /** Baixa o instalador da release e abre (no Windows, o Criol fecha para ele rodar). */
     installUpdate: (url: string) => Promise<void>;
     onUpdateProgress: (callback: (received: number, total: number) => void) => () => void;
+    /** Opções de memória (só Windows). */
+    getPerformance: () => Promise<PerformanceState>;
+    setPerformance: (patch: Partial<PerformancePrefs>) => Promise<PerformancePrefs>;
+    /** Fecha e abre o Criol de novo (a economia de memória só muda assim). */
+    relaunch: () => Promise<void>;
+    /** O app quer liberar a janela (escondida e pausada na bandeja): true se pode, depois de salvar a fila. */
+    onWillUnload: (callback: () => boolean | Promise<boolean>) => () => void;
 }
 
 /** API do menu da bandeja (window.criolTray), só na janelinha dele. */

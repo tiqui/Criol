@@ -13,6 +13,7 @@ import { seedColor } from '@/lib/color';
 import { useIsMobile } from '@/lib/hooks';
 import { routes } from '@/lib/nav';
 import { playSongs } from '@/player/store';
+import { RecentSearches, useRememberSearch } from '@/layout/recent-searches';
 
 import { LibraryGate } from './library-gate';
 import styles from './search.module.css';
@@ -27,6 +28,7 @@ function SearchContent() {
     const library = useLibrary((s) => s.library);
     const [allSongs, setAllSongs] = useState(false);
     const result = useMemo(() => library.search(deferred), [deferred, library]);
+    const remember = useRememberSearch();
 
     const top = result.artists[0] && (!result.albums[0] || result.artists[0].name.toLowerCase().startsWith(deferred.toLowerCase())) ? { artist: result.artists[0] } : result.albums[0] ? { album: result.albums[0] } : null;
     const nothing = deferred && !result.songs.length && !result.albums.length && !result.artists.length && !result.genres.length;
@@ -40,12 +42,20 @@ function SearchContent() {
                         autoFocus={!query}
                         icon="search"
                         onChange={(e) => navigate(routes.search(e.target.value), { replace: true })}
+                        onKeyDown={(e) => {
+                            if (e.key === 'Enter' && query.trim()) {
+                                remember('query', query);
+                                e.currentTarget.blur();
+                            }
+                        }}
                         placeholder={t('search.placeholder')}
                         type="search"
                         value={query}
                     />
                 </div>
             )}
+
+            {isMobile && !query && <RecentSearches variant="page" />}
 
             {!deferred && (
                 <Section title={t('search.browse')}>
@@ -70,7 +80,7 @@ function SearchContent() {
                         {top && (
                             <Section title={t('search.topResult')}>
                                 {'artist' in top && top.artist ? (
-                                    <Link className={styles.top} onContextMenu={(e) => { e.preventDefault(); openArtistMenu({ x: e.clientX, y: e.clientY }, top.artist!); }} to={routes.artist(top.artist.id)}>
+                                    <Link className={styles.top} onClick={() => remember('artist', top.artist!.id)} onContextMenu={(e) => { e.preventDefault(); openArtistMenu({ x: e.clientX, y: e.clientY }, top.artist!); }} to={routes.artist(top.artist.id)}>
                                         <div className={styles.topCover}>
                                             <Cover coverId={top.artist.coverId} icon="user" round seed={top.artist.id} size="md" />
                                         </div>
@@ -78,7 +88,7 @@ function SearchContent() {
                                         <span>{t('library.artist')}</span>
                                     </Link>
                                 ) : top.album ? (
-                                    <Link className={styles.top} onContextMenu={(e) => { e.preventDefault(); openAlbumMenu({ x: e.clientX, y: e.clientY }, top.album!); }} to={routes.album(top.album.id)}>
+                                    <Link className={styles.top} onClick={() => remember('album', top.album!.id)} onContextMenu={(e) => { e.preventDefault(); openAlbumMenu({ x: e.clientX, y: e.clientY }, top.album!); }} to={routes.album(top.album.id)}>
                                         <div className={styles.topCover}>
                                             <Cover coverId={top.album.coverId} seed={top.album.id} size="md" />
                                         </div>
@@ -101,7 +111,13 @@ function SearchContent() {
                                 }
                                 title={t('library.songs')}
                             >
-                                <SongList onPlay={(i) => playSongs(result.songs, i)} songs={allSongs ? result.songs : result.songs.slice(0, 5)} />
+                                <SongList
+                                    onPlay={(i) => {
+                                        remember('song', result.songs[i].id);
+                                        playSongs(result.songs, i);
+                                    }}
+                                    songs={allSongs ? result.songs : result.songs.slice(0, 5)}
+                                />
                             </Section>
                         )}
                     </div>
@@ -109,14 +125,14 @@ function SearchContent() {
                     {result.artists.length > 0 && (
                         <Carousel title={t('library.artists')}>
                             {result.artists.map((a) => (
-                                <Card coverId={a.coverId} icon="user" key={a.id} onMenu={(at) => openArtistMenu(at, a)} onPlay={() => playSongs(a.songs, 0, { shuffle: true })} round seed={a.id} subtitle={t('library.artist')} title={a.name} to={routes.artist(a.id)} />
+                                <Card coverId={a.coverId} icon="user" key={a.id} onMenu={(at) => openArtistMenu(at, a)} onOpen={() => remember('artist', a.id)} onPlay={() => { remember('artist', a.id); playSongs(a.songs, 0, { shuffle: true }); }} round seed={a.id} subtitle={t('library.artist')} title={a.name} to={routes.artist(a.id)} />
                             ))}
                         </Carousel>
                     )}
                     {result.albums.length > 0 && (
                         <Carousel title={t('library.albums')}>
                             {result.albums.map((a) => (
-                                <Card coverId={a.coverId} key={a.id} onMenu={(at) => openAlbumMenu(at, a)} onPlay={() => playSongs(a.songs, 0, { shuffle: false })} seed={a.id} subtitle={a.artist} title={a.name} to={routes.album(a.id)} />
+                                <Card coverId={a.coverId} key={a.id} onMenu={(at) => openAlbumMenu(at, a)} onOpen={() => remember('album', a.id)} onPlay={() => { remember('album', a.id); playSongs(a.songs, 0, { shuffle: false }); }} seed={a.id} subtitle={a.artist} title={a.name} to={routes.album(a.id)} />
                             ))}
                         </Carousel>
                     )}
@@ -124,7 +140,7 @@ function SearchContent() {
                         <Section title={t('library.genres')}>
                             <div className={styles.genreChips}>
                                 {result.genres.map((g) => (
-                                    <Link className={styles.genreChip} key={g.id} to={routes.genre(g.id)}>
+                                    <Link className={styles.genreChip} key={g.id} onClick={() => remember('genre', g.id)} to={routes.genre(g.id)}>
                                         {g.name}
                                     </Link>
                                 ))}

@@ -23,10 +23,12 @@ import { getSource, useSources } from '@/sources/store';
 import { pickWebFolder, supportsFolderAccess } from '@/sources/local-web';
 import { ACCENT_PRESETS, PALETTES } from '@/styles/themes';
 
+import type { PerformancePrefs, PerformanceState } from '@shared/desktop';
+
 import { AccountSection } from '@/account/account-settings';
 import { accountsEnabled } from '@/account/api';
 
-import { AddSourceForm, ServerAddressForm } from './add-source';
+import { AddSourceForm, LocalFolderForm, ServerAddressForm, ServerFolderForm } from './add-source';
 import { AboutSection } from './settings-about';
 import { SoundSection } from './settings-sound';
 import { Group, Row } from './settings-layout';
@@ -60,7 +62,7 @@ function SourcesSection() {
                         <div className={styles.rowText}>
                             <strong className="truncate">{s.name}</strong>
                             <span className="truncate">
-                                {s.serverFolder ? t('sources.types.serverFolder') : <>{t(`sources.types.${s.type}`)} · {s.path || s.folderName || (s.fallbackUrl && bases[s.id] === s.fallbackUrl ? s.fallbackUrl : s.url)}</>}
+                                {s.serverFolder ? t('sources.types.serverFolder') : <>{t(`sources.types.${s.type}`)} · {[s.path || s.folderName, ...(s.extraPaths || []), ...(s.extraFolders || []).map((f) => f.name)].filter(Boolean).join(' + ') || (s.fallbackUrl && bases[s.id] === s.fallbackUrl ? s.fallbackUrl : s.url)}</>}
                                 {s.username ? ` · ${s.username}` : ''}
                             </span>
                             {s.fallbackUrl && (
@@ -84,6 +86,31 @@ function SourcesSection() {
                                 <Button onClick={() => setActive(s.id)} size="sm">
                                     {t('settings.sources.use')}
                                 </Button>
+                            )}
+                            {s.type === 'local' && (
+                                <IconButton
+                                    icon="edit"
+                                    label={t('sources.edit')}
+                                    onClick={() =>
+                                        openModal({
+                                            render: (close) =>
+                                                s.serverFolder ? (
+                                                    <ServerFolderForm config={s} onDone={close} />
+                                                ) : (
+                                                    <LocalFolderForm
+                                                        config={s}
+                                                        onDone={(changed) => {
+                                                            close();
+                                                            // Pastas mudaram: lê de novo (só os arquivos novos são lidos por inteiro).
+                                                            if (changed && s.id === useSources.getState().activeId) void syncLibrary(true);
+                                                        }}
+                                                    />
+                                                ),
+                                            title: t('sources.edit'),
+                                        })
+                                    }
+                                    size={34}
+                                />
                             )}
                             {s.type !== 'local' && (
                                 <IconButton
@@ -170,6 +197,39 @@ function AppearanceSection() {
     );
 }
 
+/** Opções de memória do app desktop (só Windows por enquanto). */
+function MemoryGroup() {
+    const { t } = useTranslation();
+    const resumeQueue = useSettings((st) => st.resumeQueue);
+    const [state, setState] = useState<null | PerformanceState>(null);
+    useEffect(() => {
+        void window.criolDesktop?.getPerformance().then(setState);
+    }, []);
+    if (!state?.supported) return null;
+    const change = async (patch: Partial<PerformancePrefs>) => {
+        const next = await window.criolDesktop!.setPerformance(patch);
+        setState({ ...state, ...next });
+    };
+    const pendingRestart = state.saveMemory !== state.activeSaveMemory;
+    return (
+        <Group title={t('settings.memory.title')}>
+            <Row description={t('settings.memory.saveMemoryHint')} title={t('settings.memory.saveMemory')}>
+                <Switch checked={state.saveMemory} onChange={(v) => void change({ saveMemory: v })} />
+            </Row>
+            {pendingRestart && (
+                <Row description={t('settings.memory.restartHint')} title={t('settings.memory.restartTitle')}>
+                    <Button icon="refresh" onClick={() => void window.criolDesktop!.relaunch()} size="sm" variant="primary">
+                        {t('settings.memory.restart')}
+                    </Button>
+                </Row>
+            )}
+            <Row description={resumeQueue ? t('settings.memory.unloadInTrayHint') : t('settings.memory.unloadNeedsQueue')} title={t('settings.memory.unloadInTray')}>
+                <Switch checked={state.unloadInTray && resumeQueue} disabled={!resumeQueue} onChange={(v) => void change({ unloadInTray: v })} />
+            </Row>
+        </Group>
+    );
+}
+
 function PlaybackSection() {
     const { t } = useTranslation();
     const s = useSettings();
@@ -202,6 +262,7 @@ function PlaybackSection() {
                     <Switch checked={s.scrobble} onChange={(v) => s.set({ scrobble: v })} />
                 </Row>
             </Group>
+            {window.criolDesktop?.platform === 'win32' && <MemoryGroup />}
             <Group title="Auto DJ">
                 <Row description={t('settings.autoDj.hint')} title={t('settings.autoDj.enabled')}>
                     <Switch checked={s.autoDjEnabled} onChange={(v) => s.set({ autoDjEnabled: v })} />

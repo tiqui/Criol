@@ -1,5 +1,5 @@
 import { promises as fs } from 'node:fs';
-import { join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { parseFile } from 'music-metadata';
 
 import { tagsFromPath } from '@shared/path-tags';
@@ -30,7 +30,10 @@ interface IndexedFile {
 
 interface LibraryIndex {
     version: number;
-    root: string;
+    /** Índices antigos: uma pasta só. */
+    root?: string;
+    /** Pastas da fonte; a primeira é a principal. */
+    roots: string[];
     files: Record<string, IndexedFile>;
     art: string[];
     scannedAt: number;
@@ -38,7 +41,12 @@ interface LibraryIndex {
 
 interface FoundFile {
     abs: string;
+    /** Caminho dentro da pasta em que o arquivo está. */
     rel: string;
+    /** Chave no índice (e base do id): `rel` na pasta principal, com o prefixo da pasta nas outras. */
+    key: string;
+    /** Caminho mostrado em "Pastas": nas pastas extras começa pelo nome da pasta. */
+    display: string;
     mtimeMs: number;
     size: number;
     birthtimeMs: number;
@@ -60,6 +68,43 @@ const stem = (name: string) => {
     return dot > 0 ? name.slice(0, dot) : name;
 };
 
+/**
+ * Prefixo das músicas de uma pasta extra no índice. A pasta principal não tem prefixo, então os
+ * ids continuam os mesmos de quando a fonte tinha uma pasta só (e quando a pasta muda de lugar).
+ */
+export const rootPrefix = (position: number, root: string) => (position === 0 ? '' : `@${stableId(`root:${resolve(root)}`).slice(0, 8)}/`);
+
+/** Lista de pastas sem vazias e sem pasta dentro de outra (as músicas apareceriam duas vezes). */
+export function normalizeRoots(roots: string | string[]): string[] {
+    const out: string[] = [];
+    for (const root of Array.isArray(roots) ? roots : [roots]) {
+        if (!root || out.some((kept) => isInside(kept, root) || isInside(root, kept))) continue;
+        out.push(root);
+    }
+    return out;
+}
+
+/** A pasta (ou o disco de rede) não respondeu: o escaneamento para e o índice anterior fica. */
+export class FolderUnavailableError extends Error {
+    constructor(
+        readonly root: string,
+        cause: unknown,
+    ) {
+        super(`Pasta indisponível: ${root}`, { cause });
+    }
+}
+
+const skippable = (error: unknown) => ['EACCES', 'ENOENT', 'ENOTDIR', 'EPERM'].includes((error as NodeJS.ErrnoException)?.code || '');
+
+/** Caminho absoluto de uma chave do índice. */
+function resolver(roots: string[]) {
+    const extra = roots.slice(1).map((root, i) => [rootPrefix(i + 1, root), root] as const);
+    return (key: string) => {
+        for (const [prefix, root] of extra) if (key.startsWith(prefix)) return join(root, key.slice(prefix.length));
+        return join(roots[0] || '', key);
+    };
+}
+
 /** `path` está dentro de `root` (ou é ele)? */
 export const isInside = (root: string, path: string) => {
     const r = resolve(root);
@@ -67,18 +112,45 @@ export const isInside = (root: string, path: string) => {
     return p === r || p.startsWith(r.endsWith(sep) ? r : r + sep);
 };
 
-async function walk(root: string, onDir: (count: number) => void) {
+async function walk(roots: string[], onDir: (count: number) => void) {
     const files: FoundFile[] = [];
     const lyricFiles = new Set<string>();
     const images = new Map<string, string[]>();
+    for (const [position, root] of roots.entries()) {
+        const prefix = rootPrefix(position, root);
+        const label = position === 0 ? '' : `${basename(resolve(root)) || `Pasta ${position + 1}`}/`;
+        await walkRoot(root, prefix, label, files, lyricFiles, images, onDir);
+    }
+    return { files, images, lyricFiles };
+}
+
+async function walkRoot(
+    root: string,
+    prefix: string,
+    label: string,
+    files: FoundFile[],
+    lyricFiles: Set<string>,
+    images: Map<string, string[]>,
+    onDir: (count: number) => void,
+) {
+    // Pasta fora do ar (disco de rede desligado, pendrive tirado): para tudo em vez de gravar uma
+    // biblioteca vazia, que apagaria o índice e as capas.
+    try {
+        await fs.readdir(root);
+    } catch (error) {
+        throw new FolderUnavailableError(root, error);
+    }
     const stack = [root];
     while (stack.length) {
         const dir = stack.pop()!;
         let entries: import('node:fs').Dirent[];
         try {
             entries = await fs.readdir(dir, { withFileTypes: true });
-        } catch {
-            continue;
+        } catch (error) {
+            // Subpasta apagada no meio do escaneamento ou sem permissão: segue sem ela.
+            // Qualquer outro erro (rede caiu no meio) para tudo, pelo mesmo motivo de acima.
+            if (skippable(error)) continue;
+            throw new FolderUnavailableError(root, error);
         }
         for (const entry of entries) {
             if (entry.name.startsWith('.')) continue;
@@ -92,15 +164,19 @@ async function walk(root: string, onDir: (count: number) => void) {
             if (AUDIO_EXTENSIONS.has(e)) {
                 try {
                     const st = await fs.stat(abs);
+                    const rel = relative(root, abs).split(sep).join('/');
                     files.push({
                         abs,
                         birthtimeMs: st.birthtimeMs || st.mtimeMs,
+                        display: label + rel,
+                        key: prefix + rel,
                         mtimeMs: st.mtimeMs,
-                        rel: relative(root, abs).split(sep).join('/'),
+                        rel,
                         size: st.size,
                     });
-                } catch {
-                    /* arquivo sumiu no meio do escaneamento */
+                } catch (error) {
+                    // Arquivo sumiu no meio do escaneamento: segue. Rede caiu: para.
+                    if (!skippable(error)) throw new FolderUnavailableError(root, error);
                 }
             } else if (e === 'lrc' || e === 'txt') {
                 lyricFiles.add(abs.toLowerCase());
@@ -112,7 +188,6 @@ async function walk(root: string, onDir: (count: number) => void) {
         }
         onDir(files.length);
     }
-    return { files, images, lyricFiles };
 }
 
 function firstString(value: unknown): string {
@@ -120,14 +195,17 @@ function firstString(value: unknown): string {
     return typeof value === 'string' ? value : '';
 }
 
+/** Arquivo .lrc/.txt com o mesmo nome da música, se existir. */
+function sidecarLyrics(file: FoundFile, lyricFiles: Set<string>) {
+    const base = file.abs.slice(0, file.abs.length - extOf(file.abs).length - 1);
+    return ['.lrc', '.txt'].map((e) => base + e).find((candidate) => lyricFiles.has(candidate.toLowerCase())) || null;
+}
+
 async function readSong(file: FoundFile, previous: IndexedFile | undefined, lyricFiles: Set<string>): Promise<Song> {
     const name = file.rel.split('/').pop() || file.rel;
     const folder = file.rel.includes('/') ? file.rel.slice(0, file.rel.lastIndexOf('/')) : '';
     const folderName = folder.split('/').pop() || '';
-    const sidecarBase = file.abs.slice(0, file.abs.length - extOf(name).length - 1);
-    const lyricsPath = ['.lrc', '.txt']
-        .map((e) => sidecarBase + e)
-        .find((candidate) => lyricFiles.has(candidate.toLowerCase()));
+    const lyricsPath = sidecarLyrics(file, lyricFiles);
 
     let common: Awaited<ReturnType<typeof parseFile>>['common'] | null = null;
     let format: Awaited<ReturnType<typeof parseFile>>['format'] | null = null;
@@ -163,9 +241,9 @@ async function readSong(file: FoundFile, previous: IndexedFile | undefined, lyri
         format: extOf(name),
         genres: splitGenres(common?.genre || []),
         hasEmbeddedLyrics: lyricsTags.length > 0,
-        id: stableId(`song:${file.rel}`),
+        id: stableId(`song:${file.key}`),
         lyricsPath: lyricsPath || null,
-        path: file.rel,
+        path: file.display,
         replayGain: replayGainFromTags(common as unknown as Record<string, unknown>),
         sampleRate: format?.sampleRate || 0,
         size: file.size,
@@ -244,7 +322,9 @@ export function createLocalLibrary(host: LocalLibraryHost) {
     async function readIndex(sourceId: string): Promise<LibraryIndex | null> {
         try {
             const parsed = JSON.parse(await fs.readFile(indexFile(sourceId), 'utf8')) as LibraryIndex;
-            return parsed.version === INDEX_VERSION ? parsed : null;
+            if (parsed.version !== INDEX_VERSION) return null;
+            if (!parsed.roots) parsed.roots = parsed.root ? [parsed.root] : [];
+            return parsed;
         } catch {
             return null;
         }
@@ -260,8 +340,9 @@ export function createLocalLibrary(host: LocalLibraryHost) {
     function remember(sourceId: string, index: LibraryIndex) {
         const paths = new Map<string, string>();
         const songs = new Map<string, Song>();
-        for (const [rel, file] of Object.entries(index.files)) {
-            paths.set(file.song.id, join(index.root, rel));
+        const absOf = resolver(index.roots);
+        for (const [key, file] of Object.entries(index.files)) {
+            paths.set(file.song.id, absOf(key));
             songs.set(file.song.id, file.song);
         }
         songPaths.set(sourceId, paths);
@@ -276,7 +357,7 @@ export function createLocalLibrary(host: LocalLibraryHost) {
 
     async function extractArt(
         sourceId: string,
-        root: string,
+        absOf: (key: string) => string,
         files: Record<string, IndexedFile>,
         images: Map<string, string[]>,
         previousArt: Set<string>,
@@ -302,7 +383,7 @@ export function createLocalLibrary(host: LocalLibraryHost) {
             let ok = false;
             // 1) imagem "cover.jpg"/"folder.jpg" na pasta do álbum
             for (const rel of rels) {
-                const folderAbs = join(root, rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '');
+                const folderAbs = dirname(absOf(rel));
                 const candidates = images.get(folderAbs);
                 if (candidates?.length) {
                     try {
@@ -316,7 +397,7 @@ export function createLocalLibrary(host: LocalLibraryHost) {
             // 2) capa embutida nas tags
             for (const rel of ok ? [] : rels.slice(0, 3)) {
                 try {
-                    const meta = await parseFile(join(root, rel), { duration: false, skipCovers: false });
+                    const meta = await parseFile(absOf(rel), { duration: false, skipCovers: false });
                     const picture = meta.common.picture?.find((p) => /front|cover/i.test(p.type || '')) || meta.common.picture?.[0];
                     if (picture) ok = await host.saveArt(target, picture.data);
                 } catch {
@@ -342,21 +423,25 @@ export function createLocalLibrary(host: LocalLibraryHost) {
     }
 
     /** Índice salvo (sem escanear). */
-    async function load(sourceId: string, root: string): Promise<LocalScanResult | null> {
+    async function load(sourceId: string, folders: string | string[]): Promise<LocalScanResult | null> {
+        const roots = normalizeRoots(folders);
         const index = await readIndex(sourceId);
-        if (!index || index.root !== root) return null;
+        if (!index || index.roots.join('\n') !== roots.join('\n')) return null;
         remember(sourceId, index);
         return toResult(index);
     }
 
     /** Escaneia a pasta (só lê de novo os arquivos que mudaram desde o último escaneamento). */
-    async function scan(sourceId: string, root: string, onProgress: (p: ScanProgress) => void): Promise<LocalScanResult> {
+    async function scan(sourceId: string, folders: string | string[], onProgress: (p: ScanProgress) => void): Promise<LocalScanResult> {
+        const roots = normalizeRoots(folders);
         const previous = await readIndex(sourceId);
-        const prevFiles = previous && previous.root === root ? previous.files : {};
-        const prevArt = new Set(previous && previous.root === root ? previous.art : []);
+        // O índice anterior vale mesmo se a pasta mudou de lugar (outra letra de disco, por exemplo):
+        // os arquivos com o mesmo caminho, data e tamanho não são lidos de novo.
+        const prevFiles = previous?.files || {};
+        const prevArt = new Set(previous?.art || []);
 
         onProgress({ done: 0, phase: 'files', total: 0 });
-        const { files, images, lyricFiles } = await walk(root, (count) => onProgress({ done: count, phase: 'files', total: 0 }));
+        const { files, images, lyricFiles } = await walk(roots, (count) => onProgress({ done: count, phase: 'files', total: 0 }));
 
         const next: Record<string, IndexedFile> = {};
         let done = 0;
@@ -365,13 +450,16 @@ export function createLocalLibrary(host: LocalLibraryHost) {
         const worker = async () => {
             while (queue.length) {
                 const file = queue.pop()!;
-                const prev = prevFiles[file.rel];
+                const prev = prevFiles[file.key];
                 // Índices de antes do volume igual não têm replayGain: lê a música de novo uma vez.
                 if (prev && prev.mtimeMs === file.mtimeMs && prev.size === file.size && prev.song.replayGain) {
-                    next[file.rel] = prev;
+                    // A pasta pode ter mudado de lugar: caminho e letra ao lado vêm do escaneamento atual.
+                    const lyricsPath = sidecarLyrics(file, lyricFiles);
+                    next[file.key] =
+                        prev.song.path === file.display && prev.song.lyricsPath === lyricsPath ? prev : { ...prev, song: { ...prev.song, lyricsPath, path: file.display } };
                 } else {
                     const song = await readSong(file, prev, lyricFiles);
-                    next[file.rel] = { mtimeMs: file.mtimeMs, size: file.size, song };
+                    next[file.key] = { mtimeMs: file.mtimeMs, size: file.size, song };
                     changedAlbums.add(song.albumId);
                 }
                 done += 1;
@@ -383,10 +471,10 @@ export function createLocalLibrary(host: LocalLibraryHost) {
 
         // Um arquivo novo pode ter trazido a capa que faltava: procura de novo para esses álbuns.
         for (const id of changedAlbums) prevArt.delete(id);
-        const art = await extractArt(sourceId, root, next, images, prevArt, onProgress);
+        const art = await extractArt(sourceId, resolver(roots), next, images, prevArt, onProgress);
         for (const file of Object.values(next)) file.song.coverId = art.has(file.song.albumId) ? file.song.albumId : null;
 
-        const index: LibraryIndex = { art: [...art], files: next, root, scannedAt: Date.now(), version: INDEX_VERSION };
+        const index: LibraryIndex = { art: [...art], files: next, roots, scannedAt: Date.now(), version: INDEX_VERSION };
         await writeIndex(sourceId, index);
         remember(sourceId, index);
         return toResult(index);
@@ -416,10 +504,11 @@ export function createLocalLibrary(host: LocalLibraryHost) {
     }
 
     /** Letra da música: o .lrc/.txt ao lado do arquivo, senão a embutida. */
-    async function lyrics(sourceId: string, songId: string, root: string): Promise<null | string> {
+    async function lyrics(sourceId: string, songId: string, folders: string | string[]): Promise<null | string> {
         const song = songsById.get(sourceId)?.get(songId);
         if (!song) return null;
-        if (song.lyricsPath && isInside(root, song.lyricsPath)) {
+        const roots = normalizeRoots(folders);
+        if (song.lyricsPath && roots.some((root) => isInside(root, song.lyricsPath!))) {
             const text = await readTextFile(song.lyricsPath);
             if (text?.trim()) return text;
         }

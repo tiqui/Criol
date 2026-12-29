@@ -3,14 +3,14 @@ import type { MusicSource, SourceConfig } from './types';
 /** Pasta do computador no app desktop: o processo principal lê os arquivos. */
 export function createDesktopLocalSource(config: SourceConfig): MusicSource {
     const api = window.criolDesktop!;
-    const root = config.path || '';
+    const roots = [config.path || '', ...(config.extraPaths || [])].filter(Boolean);
 
     return {
         capabilities: { scrobble: false, serverFavorites: false, serverPlaylists: false, serverRatings: false },
         config,
 
         async loadCached() {
-            const result = await api.loadLocal(config.id, root);
+            const result = await api.loadLocal(config.id, roots);
             return result ? { songs: result.songs } : null;
         },
 
@@ -19,8 +19,12 @@ export function createDesktopLocalSource(config: SourceConfig): MusicSource {
                 if (sourceId === config.id) onProgress({ done: progress.done, label: progress.phase, total: progress.total });
             });
             try {
-                const result = await api.scanLocal(config.id, root);
+                const result = await api.scanLocal(config.id, roots);
                 return { songs: result.songs };
+            } catch (error) {
+                // O Electron põe "Error invoking remote method ..." antes da mensagem.
+                const message = error instanceof Error ? error.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(error);
+                throw new Error(message);
             } finally {
                 off();
             }

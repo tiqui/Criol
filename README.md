@@ -1,3 +1,5 @@
+🇧🇷 Português | 🇺🇸 [English](README.en.md)
+
 # Criol
 
 Player de música com perfil, mixes automáticas, letras sincronizadas e resumo mensal do que

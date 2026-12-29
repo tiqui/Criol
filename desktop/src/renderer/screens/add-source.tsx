@@ -3,12 +3,12 @@ import { useTranslation } from 'react-i18next';
 
 import { Icon, type IconName } from '@/components/icon';
 import { toast } from '@/components/toast';
-import { Button, TextInput } from '@/components/ui';
+import { Button, IconButton, TextInput } from '@/components/ui';
 import { isDesktopApp } from '@/lib/hooks';
 import { randomId } from '@/lib/md5';
 import { forgetBase, probeServer } from '@/sources/endpoint';
 import { loginJellyfin } from '@/sources/jellyfin';
-import { pickWebFolder, supportsFolderAccess } from '@/sources/local-web';
+import { forgetFolderHandle, moveFolderHandle, pickWebFolder, supportsFolderAccess } from '@/sources/local-web';
 import { useSources, webConfig } from '@/sources/store';
 import { normalizeServerUrl, pingSubsonic, subsonicAuth } from '@/sources/subsonic';
 import { type SourceConfig, SourceError } from '@/sources/types';
@@ -227,6 +227,185 @@ export function ServerAddressForm({ config, onDone }: { config: SourceConfig; on
             )}
             <div className={styles.buttons}>
                 <Button onClick={() => void test()}>{t('sources.test')}</Button>
+                <Button type="submit" variant="primary">
+                    {t('common.save')}
+                </Button>
+            </div>
+        </form>
+    );
+}
+
+interface FolderEntry {
+    /** Desktop: caminho absoluto. Web: chave do acesso no IndexedDB. */
+    id: string;
+    label: string;
+    path?: string;
+}
+
+const folderLabel = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() || path;
+
+/**
+ * Edita uma fonte de pasta: nome, pasta principal (trocar mantém o histórico quando só mudou o
+ * lugar, como outra letra de disco) e pastas extras lidas junto.
+ */
+export function LocalFolderForm({ config, onDone }: { config: SourceConfig; onDone?: (changedFolders: boolean) => void }) {
+    const { t } = useTranslation();
+    const update = useSources((s) => s.update);
+    const desktop = Boolean(window.criolDesktop);
+    const [name, setName] = useState(config.name);
+    const [main, setMain] = useState<FolderEntry>(
+        desktop ? { id: config.path || '', label: folderLabel(config.path || ''), path: config.path } : { id: config.id, label: config.folderName || config.name },
+    );
+    const [extras, setExtras] = useState<FolderEntry[]>(
+        desktop
+            ? (config.extraPaths || []).map((path) => ({ id: path, label: folderLabel(path), path }))
+            : (config.extraFolders || []).map((f) => ({ id: f.key, label: f.name })),
+    );
+    /** Web: acessos escolhidos nesta edição (apagados se a edição for cancelada). */
+    const [picked, setPicked] = useState<string[]>([]);
+    const [error, setError] = useState<null | string>(null);
+
+    const pick = async (): Promise<FolderEntry | null> => {
+        setError(null);
+        try {
+            if (desktop) {
+                const path = await window.criolDesktop!.pickFolder(t('sources.pickFolder'));
+                return path ? { id: path, label: folderLabel(path), path } : null;
+            }
+            const key = `${config.id}:x:${randomId(8)}`;
+            const label = await pickWebFolder(key);
+            setPicked((list) => [...list, key]);
+            return { id: key, label };
+        } catch (e) {
+            if ((e as DOMException)?.name !== 'AbortError') setError(String(e));
+            return null;
+        }
+    };
+
+    /** No desktop, a mesma pasta (ou uma dentro da outra) não pode entrar duas vezes. */
+    const overlaps = (entry: FolderEntry, others: FolderEntry[]) => {
+        if (!entry.path) return false;
+        const norm = (p: string) => p.replace(/[\\/]+$/, '').toLowerCase() + '\\';
+        const a = norm(entry.path).replace(/\//g, '\\');
+        return others.some((o) => {
+            if (!o.path) return false;
+            const b = norm(o.path).replace(/\//g, '\\');
+            return a.startsWith(b) || b.startsWith(a);
+        });
+    };
+
+    const changeMain = async () => {
+        const entry = await pick();
+        if (!entry) return;
+        if (overlaps(entry, extras)) return setError(t('sources.folderOverlap'));
+        setMain(entry);
+    };
+
+    const addExtra = async () => {
+        const entry = await pick();
+        if (!entry) return;
+        if (overlaps(entry, [main, ...extras])) return setError(t('sources.folderOverlap'));
+        setExtras((list) => [...list, entry]);
+    };
+
+    const cancel = async () => {
+        if (!desktop) for (const key of picked) await forgetFolderHandle(key);
+        onDone?.(false);
+    };
+
+    const save = async () => {
+        const label = name.trim() || main.label;
+        if (desktop) {
+            const extraPaths = extras.map((e) => e.path!).filter(Boolean);
+            const changed = main.path !== config.path || extraPaths.join('\n') !== (config.extraPaths || []).join('\n');
+            update(config.id, { extraPaths: extraPaths.length ? extraPaths : undefined, name: label, path: main.path });
+            toast.success(t('sources.folderSaved'));
+            onDone?.(changed);
+            return;
+        }
+        // Web: a pasta principal fica sempre na chave da fonte; as extras têm a sua.
+        const keep = new Set([main.id, ...extras.map((e) => e.id)]);
+        if (main.id !== config.id) await moveFolderHandle(main.id, config.id);
+        for (const key of [...picked, ...(config.extraFolders || []).map((f) => f.key)]) if (!keep.has(key) && key !== config.id) await forgetFolderHandle(key);
+        const extraFolders = extras.map((e) => ({ key: e.id, name: e.label }));
+        const changed = main.id !== config.id || extraFolders.map((f) => f.key).join('\n') !== (config.extraFolders || []).map((f) => f.key).join('\n');
+        update(config.id, { extraFolders: extraFolders.length ? extraFolders : undefined, folderName: main.label, name: label });
+        toast.success(t('sources.folderSaved'));
+        onDone?.(changed);
+    };
+
+    return (
+        <form
+            className={styles.form}
+            onSubmit={(e) => {
+                e.preventDefault();
+                void save();
+            }}
+        >
+            <TextInput label={t('sources.name')} onChange={(e) => setName(e.target.value)} value={name} />
+            <div className={styles.folderList}>
+                <span className={styles.folderListTitle}>{t('sources.mainFolder')}</span>
+                <div className={styles.folder}>
+                    <Icon name="folder" size={18} />
+                    <span className="truncate" title={main.path || main.label}>
+                        {main.path || main.label}
+                    </span>
+                    <Button icon="folderOpen" onClick={() => void changeMain()} size="sm">
+                        {t('sources.changeFolder')}
+                    </Button>
+                </div>
+                <p className={styles.hint}>{t('sources.mainFolderHint')}</p>
+                <span className={styles.folderListTitle}>{t('sources.extraFolders')}</span>
+                {extras.map((entry) => (
+                    <div className={styles.folder} key={entry.id}>
+                        <Icon name="folder" size={18} />
+                        <span className="truncate" title={entry.path || entry.label}>
+                            {entry.path || entry.label}
+                        </span>
+                        <IconButton icon="trash" label={t('common.remove')} onClick={() => setExtras((list) => list.filter((e) => e !== entry))} size={30} />
+                    </div>
+                ))}
+                <div>
+                    <Button icon="add" onClick={() => void addExtra()} size="sm">
+                        {t('sources.addExtraFolder')}
+                    </Button>
+                </div>
+            </div>
+            {error && (
+                <div className={styles.error} role="alert">
+                    <Icon name="alert" size={18} />
+                    <span>{error}</span>
+                </div>
+            )}
+            <div className={styles.buttons}>
+                <Button onClick={() => void cancel()}>{t('common.cancel')}</Button>
+                <Button type="submit" variant="primary">
+                    {t('common.save')}
+                </Button>
+            </div>
+        </form>
+    );
+}
+
+/** Pasta do servidor (Docker): só o nome muda aqui; as pastas vêm do que está montado no contêiner. */
+export function ServerFolderForm({ config, onDone }: { config: SourceConfig; onDone?: () => void }) {
+    const { t } = useTranslation();
+    const update = useSources((s) => s.update);
+    const [name, setName] = useState(config.name);
+    return (
+        <form
+            className={styles.form}
+            onSubmit={(e) => {
+                e.preventDefault();
+                update(config.id, { name: name.trim() || config.name });
+                toast.success(t('sources.folderSaved'));
+                onDone?.();
+            }}
+        >
+            <TextInput label={t('sources.name')} onChange={(e) => setName(e.target.value)} value={name} />
+            <p className={styles.hint}>{t('sources.serverFolderEditHint')}</p>
+            <div className={styles.buttons}>
+                <Button onClick={() => onDone?.()}>{t('common.cancel')}</Button>
                 <Button type="submit" variant="primary">
                     {t('common.save')}
                 </Button>

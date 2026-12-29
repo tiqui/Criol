@@ -259,6 +259,7 @@
         },
         "reverse": "Reverse order",
         "serverActionFailed": "The server did not accept the change",
+        "song": "Song",
         "songs": "Songs",
         "sort": {
             "added": "Recently added",
@@ -402,7 +403,14 @@
         "removeSong": "Remove from playlist",
         "rename": "Rename",
         "chooseImage": "Choose image",
-        "removeImage": "Remove image"
+        "removeImage": "Remove image",
+        "exportM3u": "Export (M3U)",
+        "importM3u": "Import M3U",
+        "imported_one": "{{name}}: {{count}} song imported",
+        "imported_other": "{{name}}: {{count}} songs imported",
+        "importMissing_one": "{{count}} not found in the library: {{list}}",
+        "importMissing_other": "{{count}} not found in the library: {{list}}",
+        "importNone": "{{name}}: none of the playlist songs are in this library"
     },
     "profile": {
         "achievements": "Achievements",
@@ -550,9 +558,14 @@
     "search": {
         "allSongs": "See all ({{count}})",
         "browse": "Browse by genre",
+        "browseButton": "Browse",
+        "clearRecent": "Clear",
         "nothing": "Nothing found for “{{query}}”",
         "nothingText": "Check the spelling or try other words.",
         "placeholder": "What do you want to listen to?",
+        "recent": "Recent searches",
+        "recentQuery": "Search",
+        "removeRecent": "Remove from recent searches",
         "topResult": "Top result"
     },
     "settings": {
@@ -751,6 +764,17 @@
                 "loudness": "Low volume",
                 "custom": "Custom"
             }
+        },
+        "memory": {
+            "title": "Memory",
+            "saveMemory": "Save memory",
+            "saveMemoryHint": "Turns off video acceleration: Criol uses about 120 MB less (much less while scrolling albums), at the cost of a bit more CPU, mostly in the full-screen player.",
+            "restartTitle": "Restart to apply",
+            "restartHint": "The video acceleration change only takes effect after Criol opens again.",
+            "restart": "Restart now",
+            "unloadInTray": "Free memory in the tray",
+            "unloadInTrayHint": "When paused and hidden in the tray for 5 minutes, Criol closes its window and keeps only the icon. Opening it, pressing play or the media keys brings it back on the same song.",
+            "unloadNeedsQueue": "Requires \"Resume the queue\", so the queue comes back when it reopens."
         }
     },
     "sources": {
@@ -797,7 +821,15 @@
         "test": "Test",
         "serverFolderName": "Server music",
         "serverFolderHint": "Uses the music folder mounted on the Criol server. Tags, genres, covers and lyrics come from the files themselves, and the folder is checked on its own from time to time. Its favorites and playlists stay in your account.",
-        "useServerFolder": "Use the server folder"
+        "useServerFolder": "Use the server folder",
+        "mainFolder": "Main folder",
+        "mainFolderHint": "Changing the main folder keeps your history when the music only moved (another disk or drive letter, with the same subfolders).",
+        "extraFolders": "Other folders",
+        "addExtraFolder": "Add another folder",
+        "folderOverlap": "That folder is already in this source (or is inside one that is).",
+        "folderSaved": "Folders saved",
+        "edit": "Edit",
+        "serverFolderEditHint": "Folders come from what is mounted in the container at CRIOL_MUSIC_DIR. To read more than one, mount each in a subfolder of it (for example /music/rock and /music/jazz)."
     },
     "welcome": {
         "text": "Choose where your music comes from. You can add more sources later in Settings.",

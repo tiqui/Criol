@@ -1,3 +1,5 @@
+🇧🇷 Português | 🇺🇸 [English](README.en.md)
+
 # Criol para desktop e web
 
 App Electron (Windows, Linux, macOS) e versão web do Criol, com a mesma interface. Toca músicas

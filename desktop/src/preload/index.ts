@@ -37,6 +37,25 @@ const api: CriolDesktopApi = {
         return () => ipcRenderer.removeListener('update:progress', listener);
     },
     openExternal: (url) => ipcRenderer.invoke('app:openExternal', url),
+    getPerformance: () => ipcRenderer.invoke('performance:get'),
+    setPerformance: async (patch) => {
+        const next = await ipcRenderer.invoke('performance:set', patch);
+        ipcRenderer.send('performance:changed');
+        return next;
+    },
+    relaunch: () => ipcRenderer.invoke('app:relaunch'),
+    onWillUnload: (callback) => {
+        const listener = async () => {
+            let ok = false;
+            try {
+                ok = await callback();
+            } finally {
+                ipcRenderer.send('window:unload-answer', ok);
+            }
+        };
+        ipcRenderer.on('window:will-unload', listener);
+        return () => ipcRenderer.removeListener('window:will-unload', listener);
+    },
     pickFolder: (title) => ipcRenderer.invoke('dialog:pickFolder', title),
     platform: process.platform,
     readLyricsFile: (path) => ipcRenderer.invoke('lyrics:readFile', path),

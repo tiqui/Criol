@@ -261,6 +261,7 @@
         },
         "reverse": "Inverter ordem",
         "serverActionFailed": "O servidor não aceitou a alteração",
+        "song": "Música",
         "songs": "Músicas",
         "sort": {
             "added": "Adicionados recentemente",
@@ -404,7 +405,14 @@
         "removeSong": "Remover da playlist",
         "rename": "Renomear",
         "chooseImage": "Escolher imagem",
-        "removeImage": "Remover imagem"
+        "removeImage": "Remover imagem",
+        "exportM3u": "Exportar (M3U)",
+        "importM3u": "Importar M3U",
+        "imported_one": "{{name}}: {{count}} música importada",
+        "imported_other": "{{name}}: {{count}} músicas importadas",
+        "importMissing_one": "{{count}} não encontrada na biblioteca: {{list}}",
+        "importMissing_other": "{{count}} não encontradas na biblioteca: {{list}}",
+        "importNone": "{{name}}: nenhuma música da playlist está nesta biblioteca"
     },
     "profile": {
         "achievements": "Conquistas",
@@ -555,9 +563,14 @@
     "search": {
         "allSongs": "Ver todas ({{count}})",
         "browse": "Navegar por gênero",
+        "browseButton": "Navegar",
+        "clearRecent": "Limpar",
         "nothing": "Nada encontrado para “{{query}}”",
         "nothingText": "Confira a ortografia ou tente outras palavras.",
         "placeholder": "O que você quer ouvir?",
+        "recent": "Buscas recentes",
+        "recentQuery": "Busca",
+        "removeRecent": "Remover das buscas recentes",
         "topResult": "Melhor resultado"
     },
     "settings": {
@@ -756,6 +769,17 @@
                 "loudness": "Volume baixo",
                 "custom": "Personalizado"
             }
+        },
+        "memory": {
+            "title": "Memória",
+            "saveMemory": "Economizar memória",
+            "saveMemoryHint": "Desliga a aceleração de vídeo: o Criol usa uns 120 MB a menos (bem menos ao rolar os álbuns), em troca de um pouco mais de processador, principalmente no player em tela cheia.",
+            "restartTitle": "Reiniciar para aplicar",
+            "restartHint": "A mudança na aceleração de vídeo só vale depois de abrir o Criol de novo.",
+            "restart": "Reiniciar agora",
+            "unloadInTray": "Liberar memória na bandeja",
+            "unloadInTrayHint": "Pausado e escondido na bandeja por 5 minutos, o Criol fecha a janela e fica só o ícone. Ao abrir, tocar ou usar as teclas de mídia, ele volta na mesma música.",
+            "unloadNeedsQueue": "Precisa de \"Retomar a fila\" ligado, para a fila voltar ao abrir."
         }
     },
     "sources": {
@@ -802,7 +826,15 @@
         "test": "Testar",
         "serverFolderName": "Músicas do servidor",
         "serverFolderHint": "Usa a pasta de músicas montada no servidor do Criol. Tags, gêneros, capas e letras vêm dos próprios arquivos, e a pasta é conferida sozinha de tempos em tempos. Favoritos e playlists dela ficam na sua conta.",
-        "useServerFolder": "Usar a pasta do servidor"
+        "useServerFolder": "Usar a pasta do servidor",
+        "mainFolder": "Pasta principal",
+        "mainFolderHint": "Trocar a pasta principal mantém o histórico quando as músicas só mudaram de lugar (outro disco ou outra letra de unidade, com as mesmas subpastas).",
+        "extraFolders": "Outras pastas",
+        "addExtraFolder": "Adicionar outra pasta",
+        "folderOverlap": "Essa pasta já está na fonte (ou fica dentro de uma que está).",
+        "folderSaved": "Pastas salvas",
+        "edit": "Editar",
+        "serverFolderEditHint": "As pastas vêm do que está montado no contêiner em CRIOL_MUSIC_DIR. Para ler mais de uma, monte cada uma numa subpasta dela (por exemplo /music/rock e /music/mpb)."
     },
     "welcome": {
         "text": "Escolha de onde vêm as suas músicas. Dá para adicionar mais fontes depois em Configurações.",

@@ -183,6 +183,9 @@
     height: 100%;
     background: var(--primary);
     border-radius: 1px;
+    transform-origin: bottom;
+    /* Anima com transform: animar a altura refazia o layout da página a cada quadro
+       (um núcleo inteiro do processador enquanto a música tocava). */
     animation: bar 0.9s ease-in-out infinite;
 }
 
@@ -195,17 +198,17 @@
 }
 
 .bars-paused i {
-    height: 40%;
+    transform: scaleY(0.4);
     animation: none;
 }
 
 @keyframes bar {
     0%,
     100% {
-        height: 30%;
+        transform: scaleY(0.3);
     }
 
     50% {
-        height: 100%;
+        transform: scaleY(1);
     }
 }

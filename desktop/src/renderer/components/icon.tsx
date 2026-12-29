@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import type { IconType } from 'react-icons';
+import type { IconBaseProps, IconType } from 'react-icons';
 import {
     LuArrowDownUp, LuArrowLeft, LuAudioLines, LuCalendar, LuChartColumn, LuCheck, LuChevronDown, LuChevronLeft,
     LuChevronRight, LuChevronUp, LuCircleAlert, LuCirclePlay, LuClock, LuCompass, LuCopy, LuDisc3, LuDownload, LuEllipsis,
@@ -12,7 +12,34 @@ import {
     LuUsers, LuVolume1, LuVolume2, LuVolumeX, LuWandSparkles, LuX,
 } from 'react-icons/lu';
 
+/**
+ * Navegar: o C aberto do símbolo do Criol virado de lado, com uma agulha de
+ * bússola saindo pela abertura (explorar além do que você já ouve).
+ */
+function CriolBrowse({ className, fill: _fill, size = 24, strokeWidth = 2, style, ...rest }: IconBaseProps) {
+    return (
+        <svg
+            className={className}
+            fill="none"
+            height={size}
+            stroke="currentColor"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={strokeWidth}
+            style={style}
+            viewBox="0 0 24 24"
+            width={size}
+            {...rest}
+        >
+            <path d="M12 2.5A9.5 9.5 0 1 0 21.5 12" />
+            <path d="M19.5 4.5 13.4 13.4 7.6 16.4 10.6 10.6Z" />
+            <path d="M19.5 4.5 13.4 13.4 10.6 10.6Z" fill="currentColor" />
+        </svg>
+    );
+}
+
 const ICONS = {
+    browse: CriolBrowse,
     add: LuPlus,
     addToPlaylist: LuListPlus,
     album: LuDisc3,

@@ -1,3 +1,5 @@
+🇧🇷 Português | 🇺🇸 [English](README.en.md)
+
 # Criol
 
 Player de música para Android que toca arquivos de pastas do próprio celular.

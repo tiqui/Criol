@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
+import { useRecentSearches } from '@/library/recent-searches';
 import { randomId } from '@/lib/md5';
 
 import { createJellyfinSource } from './jellyfin';
@@ -30,6 +31,7 @@ export const useSources = create<SourcesState>()(
             },
             remove: (id) => {
                 const sources = get().sources.filter((s) => s.id !== id);
+                useRecentSearches.getState().forgetSource(id);
                 set({ activeId: get().activeId === id ? sources[0]?.id || null : get().activeId, sources });
             },
             setActive: (id) => set({ activeId: id }),

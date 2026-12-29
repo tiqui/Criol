@@ -45,6 +45,11 @@
     }
 }
 
+/* Ninguém olhando (janela sem foco ou um minuto parado): a animação pausa (app/stillness.ts). */
+:global(:root[data-still]) .orb {
+    animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: reduce) {
     .orb {
         animation: none;

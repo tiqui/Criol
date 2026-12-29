@@ -3,7 +3,8 @@ import { promises as fs } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { registerBackground, showWindow, watchClose } from './background';
+import { isUnloaded, registerBackground, showWindow, startInTray, watchClose } from './background';
+import { applyStartupPerformance, performanceSupported, registerPerformance, TRAY_FLAG } from './performance';
 import { registerUpdater } from './updater';
 import { migrateLegacyUserData } from './legacy-data';
 import { indexLyricsFolders, readLyricsFile } from './lyrics-folders';
@@ -20,6 +21,7 @@ import {
 const isDev = process.env.NODE_ENV === 'development' || !app.isPackaged;
 if (isDev) app.setPath('userData', `${app.getPath('userData')}-dev`);
 migrateLegacyUserData(app.getPath('userData'));
+applyStartupPerformance();
 
 protocol.registerSchemesAsPrivileged([
     {
@@ -29,7 +31,7 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 let mainWindow: BrowserWindow | null = null;
-const localRoots = new Map<string, string>();
+const localRoots = new Map<string, string[]>();
 
 const stateFile = () => join(app.getPath('userData'), 'window.json');
 
@@ -54,7 +56,7 @@ async function readWindowState(): Promise<WindowState> {
     }
 }
 
-async function createWindow() {
+async function createWindow({ show = true }: { show?: boolean } = {}) {
     const state = await readWindowState();
     const isMac = process.platform === 'darwin';
     mainWindow = new BrowserWindow({
@@ -83,7 +85,8 @@ async function createWindow() {
     let revealed = false;
     const reveal = () => {
         // Só uma vez: a janela pode ter ido para segundo plano logo depois de abrir.
-        if (revealed || !mainWindow || mainWindow.isDestroyed()) return;
+        // Recriada escondida (comando da bandeja com a janela liberada): fica escondida.
+        if (!show || revealed || !mainWindow || mainWindow.isDestroyed()) return;
         revealed = true;
         if (!mainWindow.isVisible()) mainWindow.show();
     };
@@ -147,14 +150,14 @@ function registerIpc() {
         return result.canceled ? null : result.filePaths[0] || null;
     });
 
-    ipcMain.handle('local:load', async (_event, sourceId: string, root: string) => {
-        localRoots.set(sourceId, root);
-        return loadLocalLibrary(sourceId, root);
+    ipcMain.handle('local:load', async (_event, sourceId: string, roots: string | string[]) => {
+        localRoots.set(sourceId, [roots].flat());
+        return loadLocalLibrary(sourceId, roots);
     });
 
-    ipcMain.handle('local:scan', async (event, sourceId: string, root: string) => {
-        localRoots.set(sourceId, root);
-        return scanLocalLibrary(sourceId, root, (progress) => event.sender.send('local:progress', sourceId, progress));
+    ipcMain.handle('local:scan', async (event, sourceId: string, roots: string | string[]) => {
+        localRoots.set(sourceId, [roots].flat());
+        return scanLocalLibrary(sourceId, roots, (progress) => event.sender.send('local:progress', sourceId, progress));
     });
 
     ipcMain.handle('local:remove', async (_event, sourceId: string) => {
@@ -165,7 +168,7 @@ function registerIpc() {
     ipcMain.handle('local:embeddedLyrics', (_event, sourceId: string, songId: string) => readEmbeddedLyrics(sourceId, songId));
 
     ipcMain.handle('lyrics:indexFolders', (_event, folders: string[]) => indexLyricsFolders(folders));
-    ipcMain.handle('lyrics:readFile', (_event, path: string) => readLyricsFile(path, [...localRoots.values()]));
+    ipcMain.handle('lyrics:readFile', (_event, path: string) => readLyricsFile(path, [...localRoots.values()].flat()));
 
     ipcMain.handle('window:setTitleBarColors', (_event, color: string, symbolColor: string) => {
         if (process.platform === 'darwin' || !mainWindow) return;
@@ -194,15 +197,23 @@ if (!app.requestSingleInstanceLock()) {
         app.setAppUserModelId('app.criol');
         registerMediaProtocol();
         registerIpc();
-        registerBackground(() => (mainWindow && !mainWindow.isDestroyed() ? mainWindow : null));
-        await createWindow();
+        registerPerformance();
+        registerBackground(
+            () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow : null),
+            (options) => createWindow(options),
+        );
+        // Reaberto para liberar memória na bandeja: só o ícone, a janela vem quando alguém pedir.
+        if (performanceSupported && process.argv.includes(TRAY_FLAG)) startInTray();
+        else await createWindow();
         app.on('activate', () => {
-            if (BrowserWindow.getAllWindows().length === 0) void createWindow();
+            if (isUnloaded()) showWindow();
+            else if (BrowserWindow.getAllWindows().length === 0) void createWindow();
             else showWindow();
         });
     });
 
     app.on('window-all-closed', () => {
-        if (process.platform !== 'darwin') app.quit();
+        // Janela liberada na bandeja: o app continua, só com o ícone.
+        if (process.platform !== 'darwin' && !isUnloaded()) app.quit();
     });
 }

@@ -13,6 +13,7 @@ import { applyTheme } from '@/styles/themes';
 
 import { startUpdateChecks } from './updates';
 import { startDesktop } from './desktop';
+import { startStillness } from './stillness';
 
 /** Liga tudo o que roda fora dos componentes: tema, idioma, player, histórico, biblioteca. */
 export function bootstrap() {
@@ -41,6 +42,7 @@ export function bootstrap() {
     startTracking();
     startQueuePersistence();
     startDesktop();
+    startStillness();
     startUpdateChecks();
     void loadListeningHistory();
 

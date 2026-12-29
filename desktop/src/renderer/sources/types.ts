@@ -14,10 +14,14 @@ export interface SourceConfig {
     subsonic?: { salt: string; token: string };
     /** Jellyfin */
     jellyfin?: { token: string; userId: string };
-    /** Pasta local no desktop: caminho absoluto. */
+    /** Pasta local no desktop: caminho absoluto da pasta principal. */
     path?: string;
+    /** Pasta local no desktop: outras pastas lidas junto com a principal. */
+    extraPaths?: string[];
     /** Pasta local na versão web: nome da pasta escolhida (o acesso fica no IndexedDB). */
     folderName?: string;
+    /** Pasta local na versão web: outras pastas (cada acesso fica no IndexedDB com a sua chave). */
+    extraFolders?: { key: string; name: string }[];
     /** Pasta de músicas montada no servidor do Criol (versão web no Docker). É do tipo "local". */
     serverFolder?: boolean;
     createdAt: number;

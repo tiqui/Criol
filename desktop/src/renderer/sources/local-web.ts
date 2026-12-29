@@ -43,6 +43,13 @@ export async function pickWebFolder(key: string) {
 
 export const getFolderHandle = (key: string) => get<DirHandle>(key, handles());
 export const forgetFolderHandle = (key: string) => del(key, handles());
+/** Passa o acesso guardado de uma chave para outra (trocar a pasta principal de uma fonte). */
+export async function moveFolderHandle(from: string, to: string) {
+    const handle = await getFolderHandle(from);
+    if (!handle) return;
+    await set(to, handle, handles());
+    await forgetFolderHandle(from);
+}
 
 const ext = (name: string) => (name.includes('.') ? name.slice(name.lastIndexOf('.') + 1).toLowerCase() : '');
 const stem = (name: string) => (name.includes('.') ? name.slice(0, name.lastIndexOf('.')) : name);
@@ -107,52 +114,91 @@ async function fileAt(root: DirHandle, rel: string): Promise<File | null> {
     }
 }
 
+/** Prefixo das músicas de uma pasta extra no índice (a principal não tem, e os ids não mudam). */
+const folderPrefix = (handleKey: string) => `@${stableId(`folder:${handleKey}`).slice(0, 8)}/`;
+
 export function createWebLocalSource(config: SourceConfig): MusicSource {
     const key = config.id;
     const artKey = (albumId: string) => `${config.id}:${albumId}`;
     // Mantém as últimas URLs vivas: a música atual e a próxima (pré-carregada) usam ao mesmo tempo.
     const liveUrls: string[] = [];
+    /** Pasta principal e extras: onde está o acesso, nome e prefixo no índice. */
+    const folders = [
+        { key, label: '', prefix: '' },
+        ...(config.extraFolders || []).map((f) => ({ key: f.key, label: `${f.name}/`, prefix: folderPrefix(f.key) })),
+    ];
+    /** Id da música → chave no índice (as das pastas extras têm prefixo). */
+    const keyById = new Map<string, string>();
+    const rememberKeys = (index: Record<string, IndexEntry>) => {
+        keyById.clear();
+        for (const [k, entry] of Object.entries(index)) keyById.set(entry.song.id, k);
+    };
 
-    const rootHandle = async () => {
-        const handle = await getFolderHandle(key);
+    const handleFor = async (handleKey: string) => {
+        const handle = await getFolderHandle(handleKey);
         if (!handle) throw new Error('Pasta não encontrada. Adicione a pasta de novo em Configurações.');
         return handle;
     };
+    /** Arquivo de uma chave do índice, na pasta certa. */
+    const fileFor = async (indexKey: string) => {
+        const folder = folders.find((f) => f.prefix && indexKey.startsWith(f.prefix)) || folders[0];
+        return fileAt(await handleFor(folder.key), indexKey.slice(folder.prefix.length));
+    };
+    const indexKeyOf = (song: Song) => keyById.get(song.id) || song.path;
 
     return {
         capabilities: { scrobble: false, serverFavorites: false, serverPlaylists: false, serverRatings: false },
         config,
 
         async needsPermission() {
-            const handle = await getFolderHandle(key);
-            if (!handle) return false;
-            return (await handle.queryPermission({ mode: 'read' })) !== 'granted';
+            for (const folder of folders) {
+                const handle = await getFolderHandle(folder.key);
+                if (handle && (await handle.queryPermission({ mode: 'read' })) !== 'granted') return true;
+            }
+            return false;
         },
 
         async requestPermission() {
-            const handle = await getFolderHandle(key);
-            if (!handle) return false;
-            return (await handle.requestPermission({ mode: 'read' })) === 'granted';
+            let ok = true;
+            for (const folder of folders) {
+                const handle = await getFolderHandle(folder.key);
+                if (!handle || (await handle.queryPermission({ mode: 'read' })) === 'granted') continue;
+                try {
+                    if ((await handle.requestPermission({ mode: 'read' })) !== 'granted') ok = false;
+                } catch {
+                    ok = false;
+                }
+            }
+            return ok;
         },
 
         async loadCached() {
             const saved = await get<Record<string, IndexEntry>>(key, indexes());
-            return saved ? { songs: Object.values(saved).map((e) => e.song) } : null;
+            if (!saved) return null;
+            rememberKeys(saved);
+            return { songs: Object.values(saved).map((e) => e.song) };
         },
 
         async sync(onProgress: (p: SyncProgress) => void) {
-            const root = await rootHandle();
             const previous = (await get<Record<string, IndexEntry>>(key, indexes())) || {};
             const parseBlob = await loadParser();
-            const { audio, covers, lyrics } = await walk(root, (n) => onProgress({ done: n, label: 'files', total: 0 }));
+            const audio: (Found & { key: string; display: string })[] = [];
+            const covers = new Map<string, FileSystemFileHandle>();
+            const lyrics = new Set<string>();
+            for (const folder of folders) {
+                const found = await walk(await handleFor(folder.key), (n) => onProgress({ done: audio.length + n, label: 'files', total: 0 }));
+                for (const f of found.audio) audio.push({ ...f, display: folder.label + f.rel, key: folder.prefix + f.rel });
+                for (const [dir, handle] of found.covers) covers.set(folder.prefix + dir, handle);
+                for (const l of found.lyrics) lyrics.add(folder.prefix + l);
+            }
 
             const next: Record<string, IndexEntry> = {};
             let done = 0;
             for (const found of audio) {
                 const file = await found.handle.getFile();
-                const prev = previous[found.rel];
+                const prev = previous[found.key];
                 if (prev && prev.lastModified === file.lastModified && prev.size === file.size && prev.song.replayGain) {
-                    next[found.rel] = prev;
+                    next[found.key] = prev.song.path === found.display ? prev : { ...prev, song: { ...prev.song, path: found.display } };
                 } else {
                     const folder = found.rel.includes('/') ? found.rel.slice(0, found.rel.lastIndexOf('/')) : '';
                     let common: Awaited<ReturnType<typeof parseBlob>>['common'] | null = null;
@@ -170,8 +216,8 @@ export function createWebLocalSource(config: SourceConfig): MusicSource {
                     const artist = (common?.artists?.length ? common.artists.join('; ') : common?.artist) || albumArtist || 'Artista desconhecido';
                     const album = common?.album || folder.split('/').pop() || 'Sem álbum';
                     const albumId = stableId(`album:${normalizeText(album)}|${normalizeText(albumArtist) || folder.toLowerCase()}`);
-                    const sidecar = ['lrc', 'txt'].map((e) => `${stem(found.rel)}.${e}`).find((p) => lyrics.has(p.toLowerCase()));
-                    next[found.rel] = {
+                    const sidecar = ['lrc', 'txt'].map((e) => `${stem(found.key)}.${e}`).find((p) => lyrics.has(p.toLowerCase()));
+                    next[found.key] = {
                         lastModified: file.lastModified,
                         size: file.size,
                         song: {
@@ -188,9 +234,9 @@ export function createWebLocalSource(config: SourceConfig): MusicSource {
                             format: ext(found.rel),
                             genres: splitGenres(common?.genre || []),
                             hasEmbeddedLyrics: Boolean(common?.lyrics?.length),
-                            id: stableId(`song:${found.rel}`),
+                            id: stableId(`song:${found.key}`),
                             lyricsPath: sidecar || null,
-                            path: found.rel,
+                            path: found.display,
                             replayGain: replayGainFromTags(common as unknown as Record<string, unknown>),
                             sampleRate: format?.sampleRate || 0,
                             size: file.size,
@@ -216,7 +262,7 @@ export function createWebLocalSource(config: SourceConfig): MusicSource {
                     const coverHandle = covers.get(folder);
                     if (coverHandle) blob = await shrink(await coverHandle.getFile());
                     if (!blob) {
-                        const file = await fileAt(root, rels[0]);
+                        const file = await fileFor(rels[0]);
                         if (file) {
                             try {
                                 const meta = await parseBlob(file, { duration: false, skipCovers: false });
@@ -238,11 +284,12 @@ export function createWebLocalSource(config: SourceConfig): MusicSource {
             }
 
             await set(key, next, indexes());
+            rememberKeys(next);
             return { songs: Object.values(next).map((e) => e.song) };
         },
 
         async streamUrl(song) {
-            const file = await fileAt(await rootHandle(), song.path);
+            const file = await fileFor(indexKeyOf(song));
             if (!file) throw new Error('Arquivo não encontrado.');
             const url = URL.createObjectURL(file);
             liveUrls.push(url);
@@ -255,14 +302,13 @@ export function createWebLocalSource(config: SourceConfig): MusicSource {
         },
 
         async lyrics(song) {
-            const root = await rootHandle();
             if (song.lyricsPath) {
-                const file = await fileAt(root, song.lyricsPath);
+                const file = await fileFor(song.lyricsPath);
                 const text = file ? await file.text() : null;
                 if (text?.trim()) return text;
             }
             if (song.hasEmbeddedLyrics) {
-                const file = await fileAt(root, song.path);
+                const file = await fileFor(indexKeyOf(song));
                 if (!file) return null;
                 const parseBlob = await loadParser();
                 const meta = await parseBlob(file, { duration: false, skipCovers: true });
@@ -281,7 +327,7 @@ export function createWebLocalSource(config: SourceConfig): MusicSource {
         },
 
         async dispose() {
-            await forgetFolderHandle(key);
+            for (const folder of folders) await forgetFolderHandle(folder.key);
             await del(key, indexes());
         },
     };

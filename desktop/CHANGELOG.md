@@ -2,6 +2,41 @@
 
 As mudanças de cada versão do Criol para desktop e web.
 
+## [2.2.1] - 2026-12-29
+
+### Adicionado
+
+- Buscas recentes: clicar na barra de busca abre uma caixa com as últimas buscas (artistas,
+  álbuns, gêneros, músicas tocadas pela busca e textos confirmados com Enter). Ficam as 20 mais
+  recentes de cada fonte, e as que passam 30 dias sem uso somem sozinhas. Dá para tirar uma no X
+  ou limpar tudo. No celular (web), elas aparecem no topo da tela Pesquisar.
+- Botão Navegar dentro da barra de busca, com ícone próprio, para abrir os gêneros. Clicar na
+  barra não leva mais à página de gêneros.
+- Editar fontes de pasta (desktop e web): trocar o nome, mudar a pasta principal e ler mais de
+  uma pasta na mesma fonte. Trocar a pasta principal (por exemplo, quando a letra da unidade
+  muda) mantém o histórico e as playlists.
+- Exportar playlists em M3U (menu "…" da playlist) e importar arquivos M3U na aba Playlists da
+  Biblioteca. As músicas que não forem encontradas aparecem num aviso.
+- README em inglês.
+- Windows: grupo Memória em Configurações > Reprodução.
+  - "Economizar memória" (desligado por padrão) desliga a aceleração de vídeo e gasta cerca de
+    120 MB a menos, em troca de um pouco mais de processador no player em tela cheia. Vale ao
+    reabrir o app.
+  - "Liberar memória na bandeja" (ligado por padrão): pausado e escondido na bandeja por 5
+    minutos, o app fecha a janela e fica só o ícone, com cerca de 110 MB em vez de 400 MB. Ao
+    clicar no ícone, volta na mesma música e no mesmo ponto.
+
+### Corrigido
+
+- Aleatório: ligar no meio da fila não sorteia de novo as músicas que já tocaram, e o "repetir
+  tudo" sorteia uma ordem nova a cada volta em vez de repetir a mesma.
+- Uma pasta de rede fora do ar na hora da leitura não apaga mais a biblioteca e as capas; aparece
+  "Pasta indisponível" e tudo fica como estava.
+- A animação de "tocando agora" na lista de músicas fazia o app recalcular a tela a cada quadro:
+  com música tocando, o processador caiu de um núcleo inteiro para cerca de um terço.
+- As capas animadas das mixes no Início param quando a janela fica sem foco ou parada por um
+  minuto, e o app gasta menos processador parado.
+
 ## [2.2.0] - 2026-12-26
 
 ### Adicionado

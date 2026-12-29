@@ -25,14 +25,17 @@ export interface CardProps {
     media?: ReactNode;
     /** Imagem pronta no lugar da capa (playlist com imagem escolhida). */
     image?: null | string;
+    /** Chamado ao abrir o card (clique no link). */
+    onOpen?: () => void;
 }
 
-export function Card({ coverId, coverIds, icon, image, media, onMenu, onPlay, round, seed, subtitle, title, to }: CardProps) {
+export function Card({ coverId, coverIds, icon, image, media, onMenu, onOpen, onPlay, round, seed, subtitle, title, to }: CardProps) {
     const { t } = useTranslation();
     return (
         <Link
             className={clsx(styles.card, round && styles.roundCard)}
             draggable={false}
+            onClick={onOpen}
             onContextMenu={
                 onMenu
                     ? (e: MouseEvent) => {

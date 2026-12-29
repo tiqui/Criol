@@ -15,6 +15,7 @@ import { getActiveConfig, getActiveSource } from '@/sources/store';
 import { pickAlbums, pickSongs, shuffled } from './auto-dj';
 import { engine } from './engine';
 import { normalizeBands } from './equalizer';
+import { nextLapOrder, shuffleRemaining } from './queue-order';
 import { buildRadio, RADIO_REFILL_AT, RADIO_REFILL_SIZE, RADIO_START_SIZE } from './song-radio';
 
 export interface QueueItem {
@@ -102,6 +103,22 @@ const claimQueue = () => {
     queueSourceId = libraryState().sourceId;
 };
 
+/** Itens da fila que já tocaram nesta volta (o aleatório não os sorteia de novo). */
+const playedKeys = new Set<string>();
+
+/**
+ * Aleatório com "repetir tudo": quando a última música começa, as outras são sorteadas
+ * de novo para a próxima volta não repetir a mesma ordem.
+ */
+function reshuffleForNextLap() {
+    const { index, queue, repeat, shuffle } = state();
+    if (!shuffle || repeat !== 'all') return;
+    const order = nextLapOrder(queue, index);
+    if (!order) return;
+    playedKeys.clear();
+    set({ queue: order });
+}
+
 /** Volume igual (ReplayGain) da música, pelas configurações. */
 const gainFor = (song: null | Song | undefined) => {
     const s = settings();
@@ -109,7 +126,9 @@ const gainFor = (song: null | Song | undefined) => {
 };
 
 async function loadCurrent(autoplay: boolean, startMs = 0, crossfadeMs = 0) {
+    reshuffleForNextLap();
     const item = currentItem();
+    if (item) playedKeys.add(item.key);
     const previous = loadedSong;
     if (!item) {
         engine.stop();
@@ -272,6 +291,7 @@ export function playSongs(songs: Song[], startIndex = 0, options: { shuffle?: bo
         items = first ? [first, ...rest] : rest;
         index = 0;
     }
+    playedKeys.clear();
     claimQueue();
     set({ index, original, queue: items, radioSeed: options.radioSeed ?? null, shuffle });
     void loadCurrent(true);
@@ -379,8 +399,9 @@ export function setShuffle(value: boolean) {
     const current = queue[index];
     if (value === state().shuffle) return;
     if (value) {
-        const rest = shuffled(queue.filter((_, i) => i !== index));
-        set({ index: current ? 0 : -1, original: queue, queue: current ? [current, ...rest] : rest, shuffle: true });
+        const order = shuffleRemaining(queue, index, (item) => playedKeys.has(item.key));
+        set({ index: order.index, original: queue, queue: order.queue, shuffle: true });
+        reshuffleForNextLap();
     } else {
         const restored = original?.filter((item) => queue.includes(item)) || queue;
         // Músicas que entraram depois de ligar o aleatório também ficam.
@@ -395,6 +416,7 @@ export const toggleShuffle = () => setShuffle(!state().shuffle);
 export function cycleRepeat() {
     const order: RepeatMode[] = ['off', 'all', 'one'];
     set({ repeat: order[(order.indexOf(state().repeat) + 1) % order.length] });
+    reshuffleForNextLap();
     schedulePreload();
 }
 

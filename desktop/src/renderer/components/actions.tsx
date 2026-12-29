@@ -2,6 +2,7 @@ import type { Song } from '@shared/types';
 
 import i18n from '@/i18n';
 import type { Album, Artist } from '@/library/library';
+import { exportPlaylistM3u } from '@/library/m3u-actions';
 import { addToPlaylist, createPlaylist, deletePlaylist, isFavorite, libraryState, setFavorite, setPlaylistImage, setRating, updatePlaylist, useIsFavorite, useLibrary } from '@/library/store';
 import { navigate, routes } from '@/lib/nav';
 import { addToQueue, playNext, playSongs, setFullscreen, startRadio, usePlayer } from '@/player/store';
@@ -171,6 +172,7 @@ export function openArtistMenu(at: { x: number; y: number } | HTMLElement, artis
 
 export function openPlaylistMenu(at: { x: number; y: number } | HTMLElement, playlist: Playlist, songs: Song[]) {
     const items: MenuItem[] = [...songsMenuItems(songs).slice(0, 4)];
+    items.push({ icon: 'download', label: t('playlist.exportM3u'), onSelect: () => exportPlaylistM3u(playlist, songs) });
     if (!playlist.readonly) {
         items.push({ divider: true });
         items.push({

@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 
@@ -16,6 +16,7 @@ import { Button, Chips, Empty, IconButton, Segmented, Select } from '@/component
 import { VirtualRows } from '@/components/virtual-rows';
 import type { Album, Artist, FolderNode } from '@/library/library';
 import { compareText } from '@/library/library';
+import { importM3uFiles } from '@/library/m3u-actions';
 import { createPlaylist, useLibrary } from '@/library/store';
 import { formatDuration } from '@/lib/format';
 import { routes } from '@/lib/nav';
@@ -292,6 +293,7 @@ function PlaylistsTab() {
     const images = useLibrary((s) => s.user.playlistImages);
     const library = useLibrary((s) => s.library);
     const sorted = useMemo(() => [...playlists].sort((a, b) => compareText(a.name, b.name)), [playlists]);
+    const fileRef = useRef<HTMLInputElement>(null);
     const newPlaylist = async () => {
         const name = await prompt(t('playlist.new'), t('playlist.name'));
         if (!name) return;
@@ -304,6 +306,22 @@ function PlaylistsTab() {
                 <Button icon="add" onClick={() => void newPlaylist()} variant="primary">
                     {t('playlist.new')}
                 </Button>
+                <Button icon="upload" onClick={() => fileRef.current?.click()}>
+                    {t('playlist.importM3u')}
+                </Button>
+                <input
+                    accept=".m3u,.m3u8,audio/x-mpegurl,audio/mpegurl"
+                    hidden
+                    multiple
+                    onChange={async (e) => {
+                        const files = [...(e.target.files || [])];
+                        e.target.value = '';
+                        const created = await importM3uFiles(files);
+                        if (created && files.length === 1) navigate(routes.playlist(created.id));
+                    }}
+                    ref={fileRef}
+                    type="file"
+                />
             </div>
             {sorted.length === 0 ? (
                 <Empty icon="playlist" text={t('playlist.emptyListText')} title={t('playlist.emptyList')} />

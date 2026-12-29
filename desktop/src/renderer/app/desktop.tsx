@@ -6,7 +6,7 @@ import type { TrayState } from '@shared/desktop';
 import { openModal } from '@/components/modal';
 import { Button } from '@/components/ui';
 import i18n from '@/i18n';
-import { next, previous, togglePlay, usePlayer } from '@/player/store';
+import { next, previous, saveQueue, togglePlay, usePlayer } from '@/player/store';
 import { settings, useSettings } from '@/settings/store';
 
 import styles from './desktop.module.css';
@@ -66,6 +66,15 @@ export function startDesktop() {
     api.setCloseAction(settings().closeAction);
     useSettings.subscribe((s, prev) => {
         if (s.closeAction !== prev.closeAction) api.setCloseAction(s.closeAction);
+    });
+
+    // Escondido e pausado na bandeja: o app pode fechar a janela para liberar memória. Só deixa se
+    // a fila volta ao abrir de novo (senão a pessoa perderia o que estava ouvindo).
+    api.onWillUnload(() => {
+        const { status } = usePlayer.getState();
+        if (!settings().resumeQueue || status === 'playing' || status === 'loading') return false;
+        saveQueue();
+        return true;
     });
 
     api.onPlayerCommand((command) => {

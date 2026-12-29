@@ -26,7 +26,7 @@ let library: null | ReturnType<typeof createLocalLibrary> = null;
 const lib = () => (library ??= createLocalLibrary({ dataDir: join(app.getPath('userData'), 'library'), saveArt }));
 
 export const artDir = (sourceId: string) => lib().artDir(sourceId);
-export const loadLocalLibrary = (sourceId: string, root: string) => lib().load(sourceId, root);
+export const loadLocalLibrary = (sourceId: string, roots: string | string[]) => lib().load(sourceId, roots);
 export const scanLocalLibrary = (...args: Parameters<ReturnType<typeof createLocalLibrary>['scan']>) => lib().scan(...args);
 export const removeLocalLibrary = (sourceId: string) => lib().remove(sourceId);
 export const localSongPath = (sourceId: string, songId: string) => lib().songPath(sourceId, songId);
